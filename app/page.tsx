@@ -25,7 +25,7 @@ export default function Home() {
           View the gallery
         </a>
         <a className="inline-flex min-h-12 items-center px-2 font-medium text-[var(--accent)] underline underline-offset-4" href="/live">
-          Live slideshow
+          Live Polaroid wall
         </a>
       </div>
     </main>

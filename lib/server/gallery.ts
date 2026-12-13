@@ -56,7 +56,7 @@ export async function readLiveShots(): Promise<LiveShot[]> {
     .eq("status", "visible")
     .order("created_at")
     .order("id");
-  if (error) throw new Error("Could not load the live slideshow.");
+  if (error) throw new Error("Could not load the live wall.");
 
   const bucket = supabase.storage.from("shots");
   return data.map((shot) => ({

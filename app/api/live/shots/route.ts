@@ -5,6 +5,6 @@ export async function GET() {
   try {
     return Response.json({ shots: await readLiveShots() }, { headers });
   } catch {
-    return Response.json({ error: "Could not load the live slideshow." }, { status: 503, headers });
+    return Response.json({ error: "Could not load the live wall." }, { status: 503, headers });
   }
 }

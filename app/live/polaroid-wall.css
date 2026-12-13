@@ -1,0 +1,93 @@
+.live-wall {
+  background: radial-gradient(ellipse at 50% 45%, #f5f3f0, #fff 75%);
+}
+
+.live-wall:fullscreen {
+  overflow: auto;
+}
+
+.live-wall-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  align-items: start;
+  align-content: start;
+  gap: 1rem;
+}
+
+.live-polaroid {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  margin: 0;
+  border: 1px solid #e7e5e4;
+  border-radius: 3px;
+  padding: 8px;
+  background: #fff;
+  box-shadow: 0 4px 12px #29252425;
+}
+
+.live-polaroid-window {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #f5f5f4;
+}
+
+.live-polaroid-caption {
+  min-height: 3.5rem;
+  padding: 0.45rem 0.125rem 0;
+  overflow-wrap: anywhere;
+}
+
+.live-wall-card[data-new] .live-polaroid {
+  animation: polaroid-arrive 440ms cubic-bezier(0.22, 0.68, 0.32, 1) var(--intro-delay, 0ms) both;
+}
+
+@keyframes polaroid-arrive {
+  from { transform: translate(var(--intro-x, -45vw), var(--intro-y, 0px)) rotate(-7deg); opacity: 0; }
+  75% { opacity: 1; }
+  to { transform: translate(0, 0) rotate(0); opacity: 1; }
+}
+
+@media (min-width: 768px) and (min-height: 500px) {
+  .live-wall {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .live-wall-board {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .live-wall-board[data-positioned] {
+    display: block;
+  }
+
+  .live-wall-board[data-positioned] .live-wall-card {
+    position: absolute;
+    top: var(--frame-y);
+    left: var(--frame-x);
+    z-index: var(--frame-layer);
+    width: var(--frame-width);
+    height: var(--frame-height);
+    transform: rotate(var(--frame-angle));
+  }
+
+  .live-wall-board[data-positioned] .live-polaroid-window {
+    aspect-ratio: auto;
+  }
+
+  .live-wall-board[data-positioned] .live-wall-card:focus-within {
+    z-index: 1001;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-wall-card[data-new] .live-polaroid {
+    animation: none;
+  }
+}
