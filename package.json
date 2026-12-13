@@ -11,7 +11,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "seed": "node --env-file-if-exists=.env.local scripts/seed.ts"
+    "seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
+    "test:reserve": "node --env-file-if-exists=.env.local scripts/test-reserve.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

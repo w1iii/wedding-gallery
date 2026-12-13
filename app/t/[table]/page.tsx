@@ -8,7 +8,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
   const table = parseTableNumber(rawTable);
   const wall = table !== null && typeof k === "string" ? await readTableWall(table, k) : null;
 
-  if (!wall) {
+  if (table === null || !wall) {
     return (
       <main className="mx-auto max-w-lg px-6 py-12 sm:py-20">
         <p className="font-medium text-[var(--accent)]">{wedding.coupleNames}</p>
@@ -29,7 +29,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
       <div className="mt-7">
         <p className="mb-4 text-sm text-stone-600">Other guests can see what you send.</p>
         {wall.shotsLeft > 0 ? (
-          <ShotComposer />
+          <ShotComposer key={table} table={table} />
         ) : (
           <a
             className="inline-flex min-h-12 items-center rounded-lg bg-[var(--accent)] px-4 font-medium text-white"

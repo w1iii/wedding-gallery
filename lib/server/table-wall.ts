@@ -22,10 +22,12 @@ export function parseTableNumber(value: string) {
   return table <= 2_147_483_647 ? table : null;
 }
 
-export async function readTableWall(table: number, key: string): Promise<TableWall | null> {
-  if (!key || key.length > 256) return null;
-
-  const supabase = createServerSupabase();
+export async function hasTableKey(
+  supabase: ReturnType<typeof createServerSupabase>,
+  table: number,
+  key: string,
+) {
+  if (!key || key.length > 256) return false;
   const { data: row, error: tableError } = await supabase
     .from("tables")
     .select("secret_key")
@@ -33,11 +35,16 @@ export async function readTableWall(table: number, key: string): Promise<TableWa
     .maybeSingle();
 
   if (tableError) throw new Error("Could not verify the table link.");
-  if (!row) return null;
+  if (!row) return false;
 
   const supplied = Buffer.from(key);
   const expected = Buffer.from(row.secret_key);
-  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+export async function readTableWall(table: number, key: string): Promise<TableWall | null> {
+  const supabase = createServerSupabase();
+  if (!await hasTableKey(supabase, table, key)) return null;
 
   const { data: shots, error: shotsError } = await supabase
     .from("shots")

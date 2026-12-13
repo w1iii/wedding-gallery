@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { GREETING_LIMIT, GUEST_NAME_LIMIT } from "@/lib/wall";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { postShot, resizePhoto, uploadDirect, UploadError } from "@/lib/shot-upload";
+import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_VIDEO_SECONDS, type MediaType } from "@/lib/wall";
 
 const pickers = [
   { label: "Take photo", accept: "image/*", capture: "environment" },
@@ -9,12 +11,22 @@ const pickers = [
   { label: "Choose from phone", accept: "image/*,video/*", capture: undefined },
 ] as const;
 
-type Preview = { url: string; kind: "photo" | "video" };
+type Preview = { url: string; kind: MediaType; file: File };
+type Stage = "preparing" | "uploading" | "confirming" | null;
 
-export function ShotComposer() {
+export function ShotComposer({ table }: { table: number }) {
+  const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [previewReady, setPreviewReady] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [stage, setStage] = useState<Stage>(null);
+  const [progress, setProgress] = useState(0);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const previewUrl = useRef<string | null>(null);
+  const photo = useRef<HTMLImageElement>(null);
+  const inFlight = useRef(false);
+  const locked = stage !== null || confirmId !== null;
 
   useEffect(() => {
     return () => {
@@ -26,6 +38,7 @@ export function ShotComposer() {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = null;
     setPreview(null);
+    setPreviewReady(false);
     setError("");
   }
 
@@ -35,25 +48,90 @@ export function ShotComposer() {
     if (!file) return;
 
     clearPreview();
+    setNotice("");
     const kind = file.type.startsWith("image/") ? "photo" : file.type.startsWith("video/") ? "video" : null;
     if (!kind) {
       setError("Choose a photo or video to continue.");
       return;
     }
+    if (kind === "video" && file.size > MAX_MEDIA_BYTES) {
+      setError("This video is too large. Choose a video that is 50 MB or smaller.");
+      return;
+    }
 
     const url = URL.createObjectURL(file);
     previewUrl.current = url;
-    setPreview({ url, kind });
+    setPreview({ url, kind, file });
   }
 
-  function showPreviewError(url: string) {
+  function showPreviewError(url: string, message = "We couldn’t preview that file. Try taking a new shot or choosing another file.") {
     if (previewUrl.current !== url) return;
     clearPreview();
-    setError("We couldn’t preview that file. Try taking a new shot or choosing another file.");
+    setError(message);
+  }
+
+  function checkDuration(url: string, duration: number) {
+    if (previewUrl.current !== url) return;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      showPreviewError(url, "We couldn’t check this video’s length. Try recording it again.");
+    } else if (duration > MAX_VIDEO_SECONDS) {
+      showPreviewError(url, "This video is too long. Choose or record a clip of 10 seconds or less.");
+    } else {
+      setPreviewReady(true);
+    }
+  }
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current || !preview || !previewReady) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const credentials = { table, key: new URLSearchParams(window.location.search).get("k") };
+    let shotId = confirmId;
+    let uploaded = confirmId !== null;
+    inFlight.current = true;
+    setError("");
+    setNotice("");
+
+    try {
+      if (!shotId) {
+        setStage("preparing");
+        const file = preview.kind === "photo" && photo.current ? await resizePhoto(photo.current) : preview.file;
+        const reservation = await postShot<{ shotId: string; uploadUrl: string }>("reserve", {
+          ...credentials, mediaType: preview.kind, contentType: file.type, size: file.size,
+        });
+        shotId = reservation.shotId;
+        setProgress(0);
+        setStage("uploading");
+        await uploadDirect(reservation.uploadUrl, file, setProgress);
+        uploaded = true;
+        setConfirmId(shotId);
+      }
+
+      setStage("confirming");
+      await postShot("confirm", { ...credentials, shotId, name: fields.get("name"), message: fields.get("message") });
+      setConfirmId(null);
+      form.reset();
+      clearPreview();
+      setNotice("Shot sent!");
+      router.refresh();
+    } catch (failure) {
+      const code = failure instanceof UploadError ? failure.code : "";
+      if (shotId && (!uploaded || ["expired", "missing_file", "invalid_upload"].includes(code))) {
+        setConfirmId(null);
+        // If the network is down, the server will reclaim the hold after 10 minutes.
+        await postShot("release", { ...credentials, shotId }).catch(() => {});
+      }
+      setError(failure instanceof UploadError ? failure.message : "Couldn’t finish sending. Please try again.");
+      if (code === "table_full") router.refresh();
+    } finally {
+      setStage(null);
+      inFlight.current = false;
+    }
   }
 
   return (
-    <section aria-label="Share a shot">
+    <form aria-label="Share a shot" onSubmit={send}>
       <div className="grid grid-cols-2 gap-2">
         {pickers.map((picker, index) => (
           <label key={picker.label} className={index === 2 ? "col-span-2" : ""}>
@@ -61,10 +139,11 @@ export function ShotComposer() {
               accept={picker.accept}
               capture={picker.capture}
               className="peer sr-only"
+              disabled={locked}
               onChange={selectFile}
               type="file"
             />
-            <span className="flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-stone-300 px-3 text-center font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)]">
+            <span className="flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-stone-300 px-3 text-center font-medium peer-disabled:cursor-default peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)]">
               {picker.label}
             </span>
           </label>
@@ -72,16 +151,35 @@ export function ShotComposer() {
       </div>
 
       {error && <p className="mt-3 text-sm text-[var(--accent)]" role="alert">{error}</p>}
+      {notice && <p className="mt-3 text-sm" role="status">{notice}</p>}
 
       <div hidden={!preview} className="mt-5">
         {preview && (
           <>
             {preview.kind === "photo" ? (
-              <img alt="Your photo preview" className="max-h-80 w-full rounded-lg bg-stone-100 object-contain" onError={() => showPreviewError(preview.url)} src={preview.url} />
+              <img
+                alt="Your photo preview"
+                className="max-h-80 w-full rounded-lg bg-stone-100 object-contain"
+                key={preview.url}
+                onError={() => showPreviewError(preview.url)}
+                onLoad={() => { if (previewUrl.current === preview.url) setPreviewReady(true); }}
+                ref={photo}
+                src={preview.url}
+              />
             ) : (
-              <video aria-label="Your video preview" className="max-h-80 w-full rounded-lg bg-stone-100" controls onError={() => showPreviewError(preview.url)} playsInline preload="metadata" src={preview.url} />
+              <video
+                aria-label="Your video preview"
+                className="max-h-80 w-full rounded-lg bg-stone-100"
+                controls
+                key={preview.url}
+                onError={() => showPreviewError(preview.url)}
+                onLoadedMetadata={(event) => checkDuration(preview.url, event.currentTarget.duration)}
+                playsInline
+                preload="metadata"
+                src={preview.url}
+              />
             )}
-            <button className="min-h-12 font-medium text-[var(--accent)] underline underline-offset-4" onClick={clearPreview} type="button">
+            <button className="min-h-12 font-medium text-[var(--accent)] underline underline-offset-4 disabled:opacity-60" disabled={locked} onClick={clearPreview} type="button">
               Retake or choose again
             </button>
           </>
@@ -90,18 +188,27 @@ export function ShotComposer() {
         <div className="mt-2 grid gap-4">
           <label className="grid gap-1 text-sm font-medium">
             Name (optional)
-            <input className="min-h-12 rounded-lg border border-stone-300 px-3 text-base" maxLength={GUEST_NAME_LIMIT} name="name" type="text" />
+            <input className="min-h-12 rounded-lg border border-stone-300 px-3 text-base" maxLength={GUEST_NAME_LIMIT} name="name" readOnly={locked} type="text" />
           </label>
           <label className="grid gap-1 text-sm font-medium">
             Greeting (optional)
-            <textarea className="min-h-20 rounded-lg border border-stone-300 p-3 text-base" maxLength={GREETING_LIMIT} name="message" rows={2} />
+            <textarea className="min-h-20 rounded-lg border border-stone-300 p-3 text-base" maxLength={GREETING_LIMIT} name="message" readOnly={locked} rows={2} />
           </label>
-          <button className="min-h-12 rounded-lg bg-stone-200 font-medium text-stone-600" disabled type="button">
-            Send
+          <button className="min-h-12 rounded-lg bg-[var(--accent)] font-medium text-white disabled:bg-stone-200 disabled:text-stone-600" disabled={!previewReady || stage !== null} type="submit">
+            {error || confirmId ? "Retry Send" : "Send"}
           </button>
-          <p className="text-sm text-stone-600">Sending isn’t available yet.</p>
+          {stage && (
+            <div aria-live="polite" className="text-sm text-stone-600">
+              {stage === "preparing" ? "Preparing your shot…" : stage === "confirming" ? "Finishing up…" : (
+                <>
+                  <p>Uploading… {progress}%</p>
+                  <progress aria-label="Upload progress" className="mt-1 w-full accent-[var(--accent)]" max={100} value={progress} />
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
-    </section>
+    </form>
   );
 }
