@@ -143,23 +143,23 @@ export function ShotComposer({ table }: { table: number }) {
               onChange={selectFile}
               type="file"
             />
-            <span className="flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-stone-300 px-3 text-center font-medium peer-disabled:cursor-default peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)]">
+            <span className="button-secondary w-full cursor-pointer bg-ivory px-2 hover:bg-paper peer-disabled:cursor-default peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy">
               {picker.label}
             </span>
           </label>
         ))}
       </div>
 
-      {error && <p className="mt-3 text-sm text-[var(--accent)]" role="alert">{error}</p>}
-      {notice && <p className="mt-3 text-sm" role="status">{notice}</p>}
+      {error && <p className="mt-3 rounded-lg border border-line bg-ivory p-3 text-sm font-bold text-navy" role="alert">{error}</p>}
+      {notice && <p className="mt-3 rounded-lg border border-line bg-ivory p-3 text-sm" role="status">{notice}</p>}
 
-      <div hidden={!preview} className="mt-5">
+      <div hidden={!preview} className="mt-5 rounded-xl border border-line bg-ivory p-4">
         {preview && (
           <>
             {preview.kind === "photo" ? (
               <img
                 alt="Your photo preview"
-                className="max-h-80 w-full rounded-lg bg-stone-100 object-contain"
+                className="max-h-80 w-full rounded-lg bg-paper object-contain"
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}
                 onLoad={() => { if (previewUrl.current === preview.url) setPreviewReady(true); }}
@@ -169,7 +169,7 @@ export function ShotComposer({ table }: { table: number }) {
             ) : (
               <video
                 aria-label="Your video preview"
-                className="max-h-80 w-full rounded-lg bg-stone-100"
+                className="max-h-80 w-full rounded-lg bg-paper"
                 controls
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}
@@ -179,30 +179,30 @@ export function ShotComposer({ table }: { table: number }) {
                 src={videoPreviewSrc(preview.url)}
               />
             )}
-            <button className="min-h-12 font-medium text-[var(--accent)] underline underline-offset-4 disabled:opacity-60" disabled={locked} onClick={clearPreview} type="button">
+            <button className="min-h-12 rounded text-sm font-bold text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy disabled:opacity-60" disabled={locked} onClick={clearPreview} type="button">
               Retake or choose again
             </button>
           </>
         )}
 
         <div className="mt-2 grid gap-4">
-          <label className="grid gap-1 text-sm font-medium">
+          <label className="grid gap-1 text-sm font-bold">
             Name (optional)
-            <input className="min-h-12 rounded-lg border border-stone-300 px-3 text-base" maxLength={GUEST_NAME_LIMIT} name="name" readOnly={locked} type="text" />
+            <input className="min-h-12 rounded-lg border border-line bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-navy" maxLength={GUEST_NAME_LIMIT} name="name" readOnly={locked} type="text" />
           </label>
-          <label className="grid gap-1 text-sm font-medium">
+          <label className="grid gap-1 text-sm font-bold">
             Greeting (optional)
-            <textarea className="min-h-20 rounded-lg border border-stone-300 p-3 text-base" maxLength={GREETING_LIMIT} name="message" readOnly={locked} rows={2} />
+            <textarea className="min-h-20 rounded-lg border border-line bg-white p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-navy" maxLength={GREETING_LIMIT} name="message" readOnly={locked} rows={2} />
           </label>
-          <button className="min-h-12 rounded-lg bg-[var(--accent)] font-medium text-white disabled:bg-stone-200 disabled:text-stone-600" disabled={!previewReady || stage !== null} type="submit">
+          <button className="button-primary" disabled={!previewReady || stage !== null} type="submit">
             {error || confirmId ? "Retry Send" : "Send"}
           </button>
           {stage && (
-            <div aria-live="polite" className="text-sm text-stone-600">
+            <div aria-live="polite" className="text-sm text-muted">
               {stage === "preparing" ? "Preparing your shot…" : stage === "confirming" ? "Finishing up…" : (
                 <>
                   <p>Uploading… {progress}%</p>
-                  <progress aria-label="Upload progress" className="mt-1 w-full accent-[var(--accent)]" max={100} value={progress} />
+                  <progress aria-label="Upload progress" className="mt-1 w-full accent-navy" max={100} value={progress} />
                 </>
               )}
             </div>

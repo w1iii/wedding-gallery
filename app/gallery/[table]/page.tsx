@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { wedding } from "@/config/wedding";
 import { readGalleryTable } from "@/lib/server/gallery";
 import { parseTableNumber } from "@/lib/wall";
+import { BackArrow, WeddingBackdrop } from "../../wedding-design";
 import { ShotStack } from "./shot-stack";
 
 export default async function GalleryTablePage({ params }: PageProps<"/gallery/[table]">) {
@@ -12,25 +14,29 @@ export default async function GalleryTablePage({ params }: PageProps<"/gallery/[
   if (!shots) notFound();
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col overflow-x-clip px-6 pt-3 pb-6">
-      <header>
+    <main className="relative isolate flex min-h-dvh w-full flex-col overflow-x-clip text-ivory">
+      <WeddingBackdrop view="live" />
+      <header className="mx-auto flex w-full max-w-7xl flex-wrap items-start justify-between gap-x-4 gap-y-2 px-6 pt-4 sm:px-8">
+        <div>
+          <p className="font-display text-3xl leading-tight md:text-5xl">{wedding.coupleNames}</p>
+          <h1 className="wedding-label mt-1">Table {table}</h1>
+        </div>
         <a
-          className="inline-flex min-h-12 items-center font-medium text-[var(--accent)] underline underline-offset-4"
+          className="button-secondary min-h-11 shrink-0 bg-ivory px-3 shadow-md hover:bg-paper focus-visible:outline-ivory"
           href="/gallery"
         >
+          <BackArrow />
           All tables
         </a>
-        <h1 className="font-serif text-4xl leading-tight">Table {table}</h1>
-        {shots.length > 1 && <p className="mt-1 text-sm text-stone-600">Swipe to see more shots.</p>}
       </header>
 
-      {shots.length > 0 ? (
-        <div className="my-auto w-full pt-4">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 pt-5 pb-6 md:px-8">
+        {shots.length > 0 ? (
           <ShotStack shots={shots} table={table} />
-        </div>
-      ) : (
-        <p className="mt-8 text-stone-600">No shots to show yet. Check back later.</p>
-      )}
+        ) : (
+          <p className="max-w-sm rounded-xl border border-line bg-ivory p-5 text-center text-muted">No shots to show yet. Check back later.</p>
+        )}
+      </div>
     </main>
   );
 }

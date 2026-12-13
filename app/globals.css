@@ -1,10 +1,73 @@
 @import "tailwindcss";
 
 :root {
-  --accent: #805345;
+  --accent: #001441;
 }
 
-body {
-  background: #fff;
-  color: #1c1917;
+@theme inline {
+  --font-sans: var(--lato), system-ui, sans-serif;
+  --font-serif: var(--cormorant), Georgia, serif;
+  --font-display: var(--pinyon), cursive;
+  --color-navy: var(--accent);
+  --color-ivory: #fdf9eb;
+  --color-paper: #f7f4e5;
+  --color-ink: #1c1c13;
+  --color-muted: #444650;
+  --color-line: #c5c6d1;
+}
+
+@layer base {
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+}
+
+@layer components {
+  .wedding-backdrop {
+    @apply pointer-events-none absolute inset-0 -z-10 overflow-hidden;
+    background-color: #242a23;
+  }
+
+  .wedding-backdrop img {
+    object-position: 66% 72%;
+  }
+
+  .wedding-backdrop[data-view="hero"] img {
+    object-position: 80% 58%;
+  }
+
+  .wedding-backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#14140bc4, #14140ba8 50%, #14140bc9);
+  }
+
+  .wedding-backdrop[data-view="hero"]::after {
+    background: linear-gradient(#14140b59, #14140ba8 50%, #14140b80);
+  }
+
+  .wedding-backdrop[data-view="live"]::after {
+    background: linear-gradient(#14140bc4, #14140b66 45%, #14140bc4);
+  }
+
+  .wedding-label {
+    @apply font-serif text-sm leading-5 font-semibold tracking-[0.16em] uppercase;
+  }
+
+  .button-primary, .button-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-center text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy;
+  }
+
+  .button-primary {
+    @apply border-transparent bg-navy text-white enabled:hover:bg-navy/90 disabled:bg-paper disabled:text-muted;
+  }
+
+  a.button-primary:hover {
+    @apply bg-navy/90;
+  }
+
+  .button-secondary {
+    @apply border-line bg-white text-navy hover:bg-ivory disabled:opacity-50;
+  }
 }

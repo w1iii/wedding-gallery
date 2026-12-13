@@ -28,6 +28,8 @@ Guests scan a table QR code, share up to five photos or short videos per table, 
 
    Seeding preserves any existing table keys. Edit [`config/wedding.ts`](config/wedding.ts) to change names, date, welcome text, and the cover image. Put a replacement cover image in `public/` and set `coverImage` to its URL path.
 
+   Cover artwork: [*Lake with Swans* (1908), Umberto Boccioni](https://www.nga.gov/artworks/220999-lake-swans), National Gallery of Art, public domain.
+
 ## Test on a phone
 
 For local testing on the same network, start Next.js bound to your Mac's LAN IP. A device cannot use your Mac's `localhost`.

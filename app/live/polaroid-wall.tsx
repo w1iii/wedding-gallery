@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { wedding } from "@/config/wedding";
 import type { LiveShot } from "@/lib/wall";
+import { WeddingBackdrop } from "../wedding-design";
 import { cardStyle, moveCard, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
 import "./polaroid-wall.css";
 
 const PROJECTOR_QUERY = "(min-width: 768px) and (min-height: 500px)";
 const POLL_MS = 5_000;
-const controlClass = "inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium";
-const iconClass = "inline-grid size-11 place-items-center rounded-lg border border-stone-200 bg-white text-stone-700";
+const controlClass = "inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-ink";
+const iconClass = "button-secondary size-11 min-h-11 shrink-0 bg-ivory p-0 shadow-md hover:bg-paper focus-visible:outline-ivory";
 
 type WallEntry = { shot: LiveShot; delay: number | null; layer: number };
 
@@ -324,37 +326,51 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   }
 
   return (
-    <main className="live-wall flex min-h-dvh w-full flex-col gap-2 px-3 py-2 sm:px-5" ref={screen}>
-      <h1 className="sr-only">Live photo wall</h1>
+    <main className="live-wall relative isolate flex min-h-dvh w-full flex-col gap-2 px-3 py-2 text-ivory sm:px-5" ref={screen}>
+      <WeddingBackdrop view="live" />
       <p className="sr-only" role="status">
         {offline ? "Reconnecting to the photo wall…" : fullscreenError ? "Fullscreen isn’t available in this browser." : ""}
       </p>
-      <nav aria-label="Wall controls" className="flex justify-end gap-2">
-        {supportsFullscreen && (
-          <button
-            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
-            className={iconClass}
-            onClick={toggleFullscreen}
-            title={fullscreen ? "Exit fullscreen" : "Fullscreen"}
-            type="button"
-          >
-            <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="20">
-              <path d={fullscreen ? "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5" : "M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"} />
+      <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-3 pt-2 pb-1">
+        <div className="min-w-0">
+          <p className="font-display text-3xl leading-tight md:text-5xl">{wedding.coupleNames}</p>
+          <div className="wedding-label mt-1 flex flex-wrap items-baseline gap-x-2">
+            <h1>Live photo wall</h1>
+            <time className="inline-flex items-baseline gap-2" dateTime={wedding.date}>
+              <span aria-hidden="true">·</span>
+              {wedding.dateLabel}
+            </time>
+          </div>
+        </div>
+        <nav aria-label="Wall controls" className="flex shrink-0 gap-2">
+          {supportsFullscreen && (
+            <button
+              aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              className={iconClass}
+              onClick={toggleFullscreen}
+              title={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              type="button"
+            >
+              <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="20">
+                <path d={fullscreen ? "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5" : "M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"} />
+              </svg>
+            </button>
+          )}
+          <a aria-label="Gallery" className={iconClass} href="/gallery" title="Gallery">
+            <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="20">
+              <path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z" />
             </svg>
-          </button>
-        )}
-        <a aria-label="Gallery" className={iconClass} href="/gallery" title="Gallery">
-          <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="20">
-            <path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z" />
-          </svg>
-        </a>
-      </nav>
+          </a>
+        </nav>
+      </header>
 
       <ul aria-label="Live shots" className="live-wall-board" data-positioned={positioned ? "" : undefined} ref={board}>
         {cards.length === 0 && (
-          <li className="col-span-full pt-12 text-center text-stone-600">
-            <p className="font-serif text-2xl">{offline ? "Checking for shots…" : "Waiting for the first shot"}</p>
-            <p className="mt-2 text-sm">New photos and videos appear here as guests send them.</p>
+          <li className="col-span-full pt-10 text-center">
+            <div className="mx-auto max-w-sm rounded-xl border border-line bg-ivory p-5 text-ink">
+              <p className="font-serif text-2xl">{offline ? "Checking for shots…" : "Waiting for the first shot"}</p>
+              <p className="mt-2 text-sm text-muted">New photos and videos appear here as guests send them.</p>
+            </div>
           </li>
         )}
         {cards.map((entry) => (

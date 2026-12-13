@@ -1,5 +1,7 @@
-.live-wall {
-  background: radial-gradient(ellipse at 50% 45%, #f5f3f0, #fff 75%);
+@media (width < 768px) or (height < 500px) {
+  .live-wall > .wedding-backdrop {
+    position: fixed;
+  }
 }
 
 .live-wall:fullscreen {
@@ -96,7 +98,7 @@
   }
 
   .live-wall-board[data-positioned] .live-wall-card:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid #fdf9eb;
     outline-offset: 3px;
   }
 }
