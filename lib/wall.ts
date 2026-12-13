@@ -14,6 +14,8 @@ export type VisibleShot = {
   message: string | null;
 };
 
+export type LiveShot = VisibleShot & { table: number };
+
 export function parseTableNumber(value: string) {
   if (!/^[1-9]\d{0,9}$/.test(value)) return null;
   const table = Number(value);

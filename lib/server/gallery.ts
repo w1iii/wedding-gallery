@@ -1,5 +1,5 @@
 import "server-only";
-import type { MediaType, VisibleShot } from "@/lib/wall";
+import type { LiveShot, MediaType, VisibleShot } from "@/lib/wall";
 import { createServerSupabase } from "./supabase";
 
 type CoverRow = { storage_path: string; media_type: MediaType };
@@ -42,6 +42,26 @@ export async function readGalleryTable(table: number): Promise<VisibleShot[] | n
   const shots: GalleryRow[] = data.shots;
   return shots.map((shot) => ({
     id: shot.id,
+    url: bucket.getPublicUrl(shot.storage_path).data.publicUrl,
+    mediaType: shot.media_type,
+    name: shot.guest_name,
+    message: shot.message,
+  }));
+}
+
+export async function readLiveShots(): Promise<LiveShot[]> {
+  const supabase = createServerSupabase();
+  const { data, error } = await supabase.from("shots")
+    .select("id, table_number, storage_path, media_type, guest_name, message")
+    .eq("status", "visible")
+    .order("created_at")
+    .order("id");
+  if (error) throw new Error("Could not load the live slideshow.");
+
+  const bucket = supabase.storage.from("shots");
+  return data.map((shot) => ({
+    id: shot.id,
+    table: shot.table_number,
     url: bucket.getPublicUrl(shot.storage_path).data.publicUrl,
     mediaType: shot.media_type,
     name: shot.guest_name,

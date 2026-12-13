@@ -41,6 +41,8 @@ In another terminal, run `BASE_URL="http://$(ipconfig getifaddr en0):3000" npm r
 
 To test slot contention, run `npm run test:reserve -- http://localhost:3000` against the running app. Use the LAN origin instead if you bound Next.js to the LAN IP. The script creates an isolated table, checks that exactly five of ten concurrent reserves succeed, and cleans up.
 
+For a projector, open `/live` and select **Fullscreen**. Photos advance every six seconds; muted videos advance when they finish. Send a shot from another device to check that it joins the slideshow without refreshing the projector page.
+
 ## Deploy to Vercel
 
 1. Push the repo to your Git provider. In Vercel, choose **Add New → Project**, import the repo, and keep the **Next.js** preset. Use Node.js 24.x.

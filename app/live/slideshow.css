@@ -1,0 +1,61 @@
+.live-screen {
+  background: radial-gradient(ellipse at 50% 65%, #f5f3f0, #fff 70%);
+}
+
+.live-screen:fullscreen {
+  overflow: auto;
+}
+
+.live-holder {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 72rem, 125svh);
+  padding-bottom: 14px;
+}
+
+.live-holder::before,
+.live-holder::after {
+  position: absolute;
+  content: "";
+}
+
+.live-holder::before {
+  right: 12%;
+  bottom: 0;
+  left: 12%;
+  height: 20px;
+  border-radius: 5px 5px 8px 8px;
+  background: color-mix(in srgb, var(--accent) 82%, white);
+  box-shadow: 0 8px 16px #29252426;
+}
+
+.live-holder::after {
+  right: 16%;
+  bottom: 9px;
+  left: 16%;
+  height: 9px;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--accent);
+}
+
+.live-polaroid {
+  position: relative;
+  margin: 0;
+  border: 1px solid #e7e5e4;
+  border-radius: 3px;
+  padding: clamp(10px, 1.85vmin, 20px);
+  background: #fff;
+  box-shadow: 0 10px 30px #2925241a;
+}
+
+.live-polaroid-window {
+  height: clamp(9rem, 56svh, 46rem);
+  overflow: hidden;
+  background: #f5f5f4;
+}
+
+.live-polaroid-caption {
+  min-height: 4.5rem;
+  padding: 0.75rem 0.25rem 0.5rem;
+  overflow-wrap: anywhere;
+}
