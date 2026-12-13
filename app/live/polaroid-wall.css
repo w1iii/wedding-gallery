@@ -81,10 +81,23 @@
 
   .live-wall-board[data-positioned] .live-polaroid-window {
     aspect-ratio: auto;
+    cursor: default;
   }
 
-  .live-wall-board[data-positioned] .live-wall-card:focus-within {
-    z-index: 1001;
+  .live-wall-board[data-positioned] .live-polaroid {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .live-wall-board[data-positioned] .live-wall-card[data-dragging] .live-polaroid,
+  .live-wall-board[data-positioned] .live-wall-card[data-dragging] .live-polaroid-window {
+    cursor: grabbing;
+  }
+
+  .live-wall-board[data-positioned] .live-wall-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
   }
 }
 

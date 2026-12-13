@@ -7,6 +7,7 @@ export type Placement = {
   rotation: number;
   introX: number;
   introY: number;
+  moved?: boolean;
 };
 
 export type WallLayout = BoardSize & { placements: Map<string, Placement> };
@@ -90,6 +91,55 @@ function slideFrom(board: BoardSize, bounds: Box) {
   return { introX: 0, introY: board.height - bounds.y };
 }
 
+function rotatedSize(frameWidth: number, rotation: number) {
+  const frameHeight = Math.floor(frameWidth * 1.08);
+  const radians = rotation * Math.PI / 180;
+  const sin = Math.sin(radians);
+  const cos = Math.cos(radians);
+  return {
+    width: Math.ceil(frameWidth * cos + frameHeight * sin),
+    height: Math.ceil(frameHeight * cos + frameWidth * sin),
+  };
+}
+
+function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotation: number): Placement {
+  const frameHeight = Math.floor(frameWidth * 1.08);
+  return {
+    bounds,
+    frame: {
+      x: bounds.x + (bounds.width - frameWidth) / 2,
+      y: bounds.y + (bounds.height - frameHeight) / 2,
+      width: frameWidth,
+      height: frameHeight,
+    },
+    rotation,
+    ...slideFrom(board, bounds),
+  };
+}
+
+function travel(limit: number, length: number) {
+  return Math.max(0, limit - length - EDGE * 2);
+}
+
+function withinBoard(start: number, limit: number, length: number) {
+  return Math.min(EDGE + travel(limit, length), Math.max(EDGE, Math.round(start)));
+}
+
+export function moveCard(layout: WallLayout, id: string, x: number, y: number): WallLayout {
+  const current = layout.placements.get(id);
+  if (!current) return layout;
+  const bounds = {
+    ...current.bounds,
+    x: withinBoard(x, layout.width, current.bounds.width),
+    y: withinBoard(y, layout.height, current.bounds.height),
+  };
+  if (bounds.x === current.bounds.x && bounds.y === current.bounds.y) return layout;
+
+  const placements = new Map(layout.placements);
+  placements.set(id, { ...makePlacement(layout, bounds, current.frame.width, current.rotation), moved: true });
+  return { ...layout, placements };
+}
+
 export function placeCards(ids: readonly string[], board: BoardSize, previous: WallLayout | null): WallLayout | null {
   const { width, height } = board;
   if (width < 64 || height < 64) return null;
@@ -97,30 +147,37 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
   const sameBoard = previous?.width === width && previous.height === height;
   const placements = new Map<string, Placement>();
   const occupied: Box[] = [];
-  if (sameBoard) {
+  const maxWidth = Math.floor(Math.min(MAX_CARD_WIDTH, (width - EDGE * 2) / 1.1, (height - EDGE * 2) / 1.2));
+  const minWidth = Math.min(MIN_CARD_WIDTH, maxWidth);
+  if (previous) {
     for (const id of ids) {
       const saved = previous.placements.get(id);
-      if (!saved) continue;
-      placements.set(id, saved);
-      occupied.push(saved.bounds);
+      if (!saved || (!sameBoard && !saved.moved)) continue;
+      let position = saved;
+      if (!sameBoard) {
+        // Preserve a manually placed card's relative position when entering fullscreen or resizing.
+        const frameWidth = Math.min(saved.frame.width, maxWidth);
+        const size = rotatedSize(frameWidth, saved.rotation);
+        const relativeX = (saved.bounds.x - EDGE) / (travel(previous.width, saved.bounds.width) || 1);
+        const relativeY = (saved.bounds.y - EDGE) / (travel(previous.height, saved.bounds.height) || 1);
+        const bounds = {
+          ...size,
+          x: withinBoard(EDGE + relativeX * travel(width, size.width), width, size.width),
+          y: withinBoard(EDGE + relativeY * travel(height, size.height), height, size.height),
+        };
+        position = { ...makePlacement(board, bounds, frameWidth, saved.rotation), moved: true };
+      }
+      placements.set(id, position);
+      occupied.push(position.bounds);
     }
   }
 
-  const maxWidth = Math.floor(Math.min(MAX_CARD_WIDTH, (width - EDGE * 2) / 1.1, (height - EDGE * 2) / 1.2));
-  const minWidth = Math.min(MIN_CARD_WIDTH, maxWidth);
   for (const id of ids) {
     if (placements.has(id)) continue;
     const { rotation, width: preferredWidth } = cardStyle(id);
     const desired = Math.min(preferredWidth, maxWidth);
-    const radians = rotation * Math.PI / 180;
-    const sin = Math.sin(radians);
-    const cos = Math.cos(radians);
-    const rotatedSize = (w: number) => {
-      const h = Math.floor(w * 1.08);
-      return { width: Math.ceil(w * cos + h * sin), height: Math.ceil(h * cos + w * sin) };
-    };
     function freeSpot(w: number) {
-      const size = rotatedSize(w);
+      const size = rotatedSize(w, rotation);
       return findSpace(board, size, occupied, GAP) ?? findSpace(board, size, occupied, 0);
     }
 
@@ -149,20 +206,9 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
     }
     if (!bounds) {
       frameWidth = Math.round((minWidth + desired) / 2);
-      bounds = leastOverlap(board, rotatedSize(frameWidth), occupied);
+      bounds = leastOverlap(board, rotatedSize(frameWidth, rotation), occupied);
     }
-    const frameHeight = Math.floor(frameWidth * 1.08);
-    placements.set(id, {
-      bounds,
-      frame: {
-        x: bounds.x + (bounds.width - frameWidth) / 2,
-        y: bounds.y + (bounds.height - frameHeight) / 2,
-        width: frameWidth,
-        height: frameHeight,
-      },
-      rotation,
-      ...slideFrom(board, bounds),
-    });
+    placements.set(id, makePlacement(board, bounds, frameWidth, rotation));
     occupied.push(bounds);
   }
   return { width, height, placements };

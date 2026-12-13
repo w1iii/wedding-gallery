@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { LiveShot } from "@/lib/wall";
-import { cardStyle, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
+import { cardStyle, moveCard, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
 import "./polaroid-wall.css";
 
 const PROJECTOR_QUERY = "(min-width: 768px) and (min-height: 500px)";
@@ -10,7 +10,11 @@ const POLL_MS = 5_000;
 const controlClass = "inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium";
 const iconClass = "inline-grid size-11 place-items-center rounded-lg border border-stone-200 bg-white text-stone-700";
 
-type WallEntry = { shot: LiveShot; delay: number | null };
+type WallEntry = { shot: LiveShot; delay: number | null; layer: number };
+
+function topLayer(cards: WallEntry[]) {
+  return cards.reduce((layer, card) => Math.max(layer, card.layer), 0);
+}
 
 function mergeShots(current: WallEntry[], incoming: LiveShot[]) {
   const unseen = new Map(incoming.map((shot) => [shot.id, shot]));
@@ -32,7 +36,10 @@ function mergeShots(current: WallEntry[], incoming: LiveShot[]) {
     }
   }
   if (!changed && unseen.size === 0) return current;
-  return [...kept, ...Array.from(unseen.values(), (shot, index) => ({ shot, delay: Math.min(index, 5) * 55 }))];
+  const highest = topLayer(current);
+  return [...kept, ...Array.from(unseen.values(), (shot, index) => ({
+    shot, delay: Math.min(index, 5) * 55, layer: highest + index + 1,
+  }))];
 }
 
 function WallVideo({ url }: { url: string }) {
@@ -99,9 +106,17 @@ function WallVideo({ url }: { url: string }) {
   );
 }
 
-function WallCard({ entry, position, layer }: { entry: WallEntry; position?: Placement; layer: number }) {
-  const { shot, delay } = entry;
+function WallCard({ entry, position, onMove, onRaise }: {
+  entry: WallEntry;
+  position?: Placement;
+  onMove: (id: string, x: number, y: number) => void;
+  onRaise: (id: string) => void;
+}) {
+  const { shot, delay, layer } = entry;
   const [photoState, setPhotoState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [dragging, setDragging] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
+  const grip = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
   const waitingForPhoto = delay !== null && shot.mediaType === "photo" && photoState === "loading";
   const frame = position?.frame;
   const variant = cardStyle(shot.id);
@@ -120,11 +135,71 @@ function WallCard({ entry, position, layer }: { entry: WallEntry; position?: Pla
     }),
   } as CSSProperties;
 
+  function grab(event: PointerEvent<HTMLLIElement>) {
+    if (!position || event.button !== 0 || !event.isPrimary ||
+        !(event.target instanceof Element) || !event.target.closest(".live-polaroid") ||
+        event.target.closest(".live-polaroid-window")) return;
+
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    grip.current = {
+      pointerId: event.pointerId,
+      x: position.bounds.x,
+      y: position.bounds.y,
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+    onRaise(shot.id);
+    setIntroDone(true);
+    setDragging(true);
+  }
+
+  function drag(event: PointerEvent<HTMLLIElement>) {
+    const start = grip.current;
+    if (!position || !start || start.pointerId !== event.pointerId) return;
+    onMove(shot.id, start.x + event.clientX - start.startX, start.y + event.clientY - start.startY);
+  }
+
+  function release(event: PointerEvent<HTMLLIElement>) {
+    if (grip.current?.pointerId !== event.pointerId) return;
+    grip.current = null;
+    setDragging(false);
+  }
+
+  function moveByKey(event: KeyboardEvent<HTMLLIElement>) {
+    if (!position || event.target !== event.currentTarget) return;
+    const step = event.shiftKey ? 32 : 12;
+    let { x, y } = position.bounds;
+    switch (event.key) {
+      case "ArrowUp": y -= step; break;
+      case "ArrowDown": y += step; break;
+      case "ArrowLeft": x -= step; break;
+      case "ArrowRight": x += step; break;
+      default: return;
+    }
+    event.preventDefault();
+    onRaise(shot.id);
+    setIntroDone(true);
+    onMove(shot.id, x, y);
+  }
+
   return (
     <li
+      aria-label={position ? `Polaroid from Table ${shot.table}. Use arrow keys to move.` : undefined}
       className={`live-wall-card${waitingForPhoto ? " invisible" : ""}`}
-      data-new={delay !== null && !waitingForPhoto ? "" : undefined}
+      data-dragging={position && dragging ? "" : undefined}
+      data-new={delay !== null && !waitingForPhoto && !introDone ? "" : undefined}
+      onAnimationEnd={(event) => { if (event.animationName === "polaroid-arrive") setIntroDone(true); }}
+      onFocus={() => { if (position) onRaise(shot.id); }}
+      onKeyDown={moveByKey}
+      onLostPointerCapture={release}
+      onPointerCancel={release}
+      onPointerDown={grab}
+      onPointerMove={drag}
+      onPointerUp={(event) => { drag(event); release(event); }}
       style={style}
+      tabIndex={position ? 0 : undefined}
     >
       <figure className="live-polaroid">
         <div className="live-polaroid-window">
@@ -136,6 +211,7 @@ function WallCard({ entry, position, layer }: { entry: WallEntry; position?: Pla
             <img
               alt={`Photo from Table ${shot.table}`}
               className="absolute inset-0 h-full w-full object-contain"
+              draggable={false}
               loading={delay === null ? "lazy" : "eager"}
               onError={() => setPhotoState("unavailable")}
               onLoad={() => setPhotoState("ready")}
@@ -149,7 +225,9 @@ function WallCard({ entry, position, layer }: { entry: WallEntry; position?: Pla
 }
 
 export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null }) {
-  const [cards, setCards] = useState<WallEntry[]>(() => (initialShots ?? []).map((shot) => ({ shot, delay: null })));
+  const [cards, setCards] = useState<WallEntry[]>(() => (initialShots ?? []).map((shot, index) => ({
+    shot, delay: null, layer: index + 1,
+  })));
   const [offline, setOffline] = useState(initialShots === null);
   const [fullscreen, setFullscreen] = useState(false);
   const [supportsFullscreen, setSupportsFullscreen] = useState(false);
@@ -158,6 +236,20 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   const [layout, setLayout] = useState<WallLayout | null>(null);
   const screen = useRef<HTMLElement>(null);
   const board = useRef<HTMLUListElement>(null);
+  const positioned = boardSize ? layout : null;
+
+  const raise = useCallback((id: string) => {
+    setCards((current) => {
+      const highest = topLayer(current);
+      const selected = current.find((card) => card.shot.id === id);
+      if (!selected || selected.layer === highest) return current;
+      return current.map((card) => card === selected ? { ...card, layer: highest + 1 } : card);
+    });
+  }, []);
+
+  const move = useCallback((id: string, x: number, y: number) => {
+    setLayout((current) => current ? moveCard(current, id, x, y) : null);
+  }, []);
 
   useEffect(() => {
     let stopped = false;
@@ -209,7 +301,7 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   }, []);
 
   useLayoutEffect(() => {
-    setLayout((current) => boardSize ? placeCards(cards.map(({ shot }) => shot.id), boardSize, current) : null);
+    if (boardSize) setLayout((current) => placeCards(cards.map(({ shot }) => shot.id), boardSize, current));
   }, [boardSize, cards]);
 
   useEffect(() => {
@@ -258,19 +350,20 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
         </a>
       </nav>
 
-      <ul aria-label="Live shots" className="live-wall-board" data-positioned={layout ? "" : undefined} ref={board}>
+      <ul aria-label="Live shots" className="live-wall-board" data-positioned={positioned ? "" : undefined} ref={board}>
         {cards.length === 0 && (
           <li className="col-span-full pt-12 text-center text-stone-600">
             <p className="font-serif text-2xl">{offline ? "Checking for shots…" : "Waiting for the first shot"}</p>
             <p className="mt-2 text-sm">New photos and videos appear here as guests send them.</p>
           </li>
         )}
-        {cards.map((entry, index) => (
+        {cards.map((entry) => (
           <WallCard
             entry={entry}
             key={entry.shot.id}
-            layer={index + 1}
-            position={layout?.placements.get(entry.shot.id)}
+            onMove={move}
+            onRaise={raise}
+            position={positioned?.placements.get(entry.shot.id)}
           />
         ))}
       </ul>

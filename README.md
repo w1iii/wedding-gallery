@@ -41,7 +41,7 @@ In another terminal, run `BASE_URL="http://$(ipconfig getifaddr en0):3000" npm r
 
 To test slot contention, run `npm run test:reserve -- http://localhost:3000` against the running app. Use the LAN origin instead if you bound Next.js to the LAN IP. The script creates an isolated table, checks that exactly five of ten concurrent reserves succeed, and cleans up.
 
-For a projector, open `/live` and select **Fullscreen**. All visible shots stay on one Polaroid wall. New cards slide into empty space first, overlapping only when the wall is full. The wall scrolls on phones. Videos loop muted while visible. Send a shot from another device to check that it appears without a refresh.
+For a projector, open `/live` and select **Fullscreen**. All visible shots stay on one Polaroid wall. Drag a card by its white border, or tab to it and use the arrow keys, to arrange the wall in that browser tab. New cards slide into empty space first, overlapping only when the wall is full. The wall scrolls on phones. Videos loop muted while visible. Send a shot from another device to check that it appears without a refresh.
 
 ## Deploy to Vercel
 
