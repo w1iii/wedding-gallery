@@ -1,6 +1,6 @@
 import { wedding } from "@/config/wedding";
 import { parseTableNumber, readTableWall } from "@/lib/server/table-wall";
-import { SHOT_LIMIT } from "@/lib/wall";
+import { SHOT_LIMIT, videoPreviewSrc } from "@/lib/wall";
 import { ShotComposer } from "./shot-composer";
 
 export default async function TablePage({ params, searchParams }: PageProps<"/t/[table]">) {
@@ -51,7 +51,15 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
                 {shot.mediaType === "photo" ? (
                   <img alt={`Photo from Table ${table}`} className="aspect-square w-full rounded-lg object-cover" loading="lazy" src={shot.url} />
                 ) : (
-                  <video aria-label={`Video from Table ${table}`} className="aspect-square w-full rounded-lg bg-stone-100 object-contain" controls muted playsInline preload="none" src={shot.url} />
+                  <video
+                    aria-label={`Video from Table ${table}`}
+                    className="aspect-square w-full rounded-lg bg-stone-100 object-contain"
+                    controls
+                    muted
+                    playsInline
+                    preload="metadata"
+                    src={videoPreviewSrc(shot.url)}
+                  />
                 )}
                 {shot.name && <p className="mt-2 text-sm font-medium break-words">{shot.name}</p>}
                 {shot.message && <p className="mt-1 text-sm text-stone-600 break-words">{shot.message}</p>}

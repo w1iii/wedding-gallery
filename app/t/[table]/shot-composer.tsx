@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { postShot, resizePhoto, uploadDirect, UploadError } from "@/lib/shot-upload";
-import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_VIDEO_SECONDS, type MediaType } from "@/lib/wall";
+import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_VIDEO_SECONDS, videoPreviewSrc, type MediaType } from "@/lib/wall";
 
 const pickers = [
   { label: "Take photo", accept: "image/*", capture: "environment" },
@@ -175,8 +175,8 @@ export function ShotComposer({ table }: { table: number }) {
                 onError={() => showPreviewError(preview.url)}
                 onLoadedMetadata={(event) => checkDuration(preview.url, event.currentTarget.duration)}
                 playsInline
-                preload="metadata"
-                src={preview.url}
+                preload="auto"
+                src={videoPreviewSrc(preview.url)}
               />
             )}
             <button className="min-h-12 font-medium text-[var(--accent)] underline underline-offset-4 disabled:opacity-60" disabled={locked} onClick={clearPreview} type="button">
