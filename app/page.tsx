@@ -17,6 +17,12 @@ export default function Home() {
         width={1200}
       />
       <p className="mt-6 leading-relaxed text-stone-700">{wedding.welcome}</p>
+      <a
+        className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-[var(--accent)] px-4 font-medium text-white"
+        href="/gallery"
+      >
+        View the gallery
+      </a>
     </main>
   );
 }

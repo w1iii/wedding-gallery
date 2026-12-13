@@ -1,26 +1,12 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
-import { SHOT_LIMIT } from "@/lib/wall";
+import { SHOT_LIMIT, type VisibleShot } from "@/lib/wall";
 import { createServerSupabase } from "./supabase";
-
-type VisibleShot = {
-  id: string;
-  url: string;
-  mediaType: "photo" | "video";
-  name: string | null;
-  message: string | null;
-};
 
 type TableWall = {
   shotsLeft: number;
   shots: VisibleShot[];
 };
-
-export function parseTableNumber(value: string) {
-  if (!/^[1-9]\d{0,9}$/.test(value)) return null;
-  const table = Number(value);
-  return table <= 2_147_483_647 ? table : null;
-}
 
 export async function hasTableKey(
   supabase: ReturnType<typeof createServerSupabase>,

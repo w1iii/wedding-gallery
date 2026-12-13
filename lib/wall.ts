@@ -6,6 +6,20 @@ export const MAX_VIDEO_SECONDS = 10.5;
 
 export type MediaType = "photo" | "video";
 
+export type VisibleShot = {
+  id: string;
+  url: string;
+  mediaType: MediaType;
+  name: string | null;
+  message: string | null;
+};
+
+export function parseTableNumber(value: string) {
+  if (!/^[1-9]\d{0,9}$/.test(value)) return null;
+  const table = Number(value);
+  return table <= 2_147_483_647 ? table : null;
+}
+
 // Seek just into the clip so a paused video can show a frame without autoplay.
 export function videoPreviewSrc(url: string) {
   return `${url}#t=0.001`;

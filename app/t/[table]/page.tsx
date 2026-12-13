@@ -1,6 +1,6 @@
 import { wedding } from "@/config/wedding";
-import { parseTableNumber, readTableWall } from "@/lib/server/table-wall";
-import { SHOT_LIMIT, videoPreviewSrc } from "@/lib/wall";
+import { readTableWall } from "@/lib/server/table-wall";
+import { parseTableNumber, SHOT_LIMIT, videoPreviewSrc } from "@/lib/wall";
 import { ShotComposer } from "./shot-composer";
 
 export default async function TablePage({ params, searchParams }: PageProps<"/t/[table]">) {
@@ -68,6 +68,11 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
           </ul>
         )}
       </section>
+      {wall.shotsLeft > 0 && (
+        <a className="mt-4 inline-flex min-h-12 items-center font-medium text-[var(--accent)] underline underline-offset-4" href="/gallery">
+          See the other tables
+        </a>
+      )}
     </main>
   );
 }
