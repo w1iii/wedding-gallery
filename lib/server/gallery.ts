@@ -52,7 +52,7 @@ export async function readGalleryTable(table: number): Promise<VisibleShot[] | n
 export async function readLiveShots(): Promise<LiveShot[]> {
   const supabase = createServerSupabase();
   const { data, error } = await supabase.from("shots")
-    .select("id, table_number, storage_path, media_type, guest_name, message")
+    .select("id, table_number, storage_path, media_type")
     .eq("status", "visible")
     .order("created_at")
     .order("id");
@@ -64,7 +64,5 @@ export async function readLiveShots(): Promise<LiveShot[]> {
     table: shot.table_number,
     url: bucket.getPublicUrl(shot.storage_path).data.publicUrl,
     mediaType: shot.media_type,
-    name: shot.guest_name,
-    message: shot.message,
   }));
 }

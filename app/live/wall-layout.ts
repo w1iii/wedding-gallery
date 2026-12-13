@@ -13,7 +13,17 @@ export type WallLayout = BoardSize & { placements: Map<string, Placement> };
 
 const EDGE = 8;
 const GAP = 10;
-const ROTATIONS = [-3, 2, -1, 3, -2, 1];
+export const MIN_CARD_WIDTH = 220;
+export const MAX_CARD_WIDTH = 340;
+
+export function cardStyle(id: string) {
+  let hash = 2166136261;
+  for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return {
+    width: MIN_CARD_WIDTH + (hash >>> 0) % (MAX_CARD_WIDTH - MIN_CARD_WIDTH + 1),
+    rotation: (75 + (hash >>> 12) % 401) / 100,
+  };
+}
 
 function overlap(a: Box, b: Box, gap = 0) {
   return Math.max(0, Math.min(a.x + a.width, b.x + b.width + gap) - Math.max(a.x, b.x - gap)) *
@@ -96,22 +106,52 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
     }
   }
 
-  const frameWidth = Math.floor(Math.min(192, Math.max(120, width / 8), (width - EDGE * 2) / 1.1, (height - EDGE * 2) / 1.2));
-  const frameHeight = Math.floor(frameWidth * 1.08);
+  const maxWidth = Math.floor(Math.min(MAX_CARD_WIDTH, (width - EDGE * 2) / 1.1, (height - EDGE * 2) / 1.2));
+  const minWidth = Math.min(MIN_CARD_WIDTH, maxWidth);
   for (const id of ids) {
     if (placements.has(id)) continue;
-    const hash = Array.from(id).reduce((value, char) => Math.imul(value, 31) + char.charCodeAt(0) | 0, 0);
-    const rotation = ROTATIONS[(hash >>> 0) % ROTATIONS.length];
-    const radians = Math.abs(rotation * Math.PI / 180);
+    const { rotation, width: preferredWidth } = cardStyle(id);
+    const desired = Math.min(preferredWidth, maxWidth);
+    const radians = rotation * Math.PI / 180;
     const sin = Math.sin(radians);
     const cos = Math.cos(radians);
-    const size = {
-      width: Math.ceil(frameWidth * cos + frameHeight * sin),
-      height: Math.ceil(frameHeight * cos + frameWidth * sin),
+    const rotatedSize = (w: number) => {
+      const h = Math.floor(w * 1.08);
+      return { width: Math.ceil(w * cos + h * sin), height: Math.ceil(h * cos + w * sin) };
     };
-    const bounds = findSpace(board, size, occupied, GAP) ??
-      findSpace(board, size, occupied, 0) ??
-      leastOverlap(board, size, occupied);
+    function freeSpot(w: number) {
+      const size = rotatedSize(w);
+      return findSpace(board, size, occupied, GAP) ?? findSpace(board, size, occupied, 0);
+    }
+
+    let frameWidth = desired;
+    let bounds = freeSpot(desired);
+    if (!bounds && desired > minWidth) {
+      const smallest = freeSpot(minWidth);
+      if (smallest) {
+        // A smaller frame may fit the remaining space without covering a shot.
+        frameWidth = minWidth;
+        bounds = smallest;
+        let low = minWidth + 1;
+        let high = desired - 1;
+        while (low <= high) {
+          const middle = Math.floor((low + high) / 2);
+          const available = freeSpot(middle);
+          if (available) {
+            frameWidth = middle;
+            bounds = available;
+            low = middle + 1;
+          } else {
+            high = middle - 1;
+          }
+        }
+      }
+    }
+    if (!bounds) {
+      frameWidth = Math.round((minWidth + desired) / 2);
+      bounds = leastOverlap(board, rotatedSize(frameWidth), occupied);
+    }
+    const frameHeight = Math.floor(frameWidth * 1.08);
     placements.set(id, {
       bounds,
       frame: {

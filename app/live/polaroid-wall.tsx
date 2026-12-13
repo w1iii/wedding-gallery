@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { LiveShot } from "@/lib/wall";
-import { placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
+import { cardStyle, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
 import "./polaroid-wall.css";
 
 const PROJECTOR_QUERY = "(min-width: 768px) and (min-height: 500px)";
 const POLL_MS = 5_000;
 const controlClass = "inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium";
+const iconClass = "inline-grid size-11 place-items-center rounded-lg border border-stone-200 bg-white text-stone-700";
 
 type WallEntry = { shot: LiveShot; delay: number | null };
 
@@ -23,8 +24,7 @@ function mergeShots(current: WallEntry[], incoming: LiveShot[]) {
     }
     unseen.delete(shot.id);
     const old = entry.shot;
-    if (old.url !== shot.url || old.name !== shot.name || old.message !== shot.message ||
-        old.mediaType !== shot.mediaType || old.table !== shot.table) {
+    if (old.url !== shot.url || old.mediaType !== shot.mediaType || old.table !== shot.table) {
       kept.push({ ...entry, shot });
       changed = true;
     } else {
@@ -104,15 +104,17 @@ function WallCard({ entry, position, layer }: { entry: WallEntry; position?: Pla
   const [photoState, setPhotoState] = useState<"loading" | "ready" | "unavailable">("loading");
   const waitingForPhoto = delay !== null && shot.mediaType === "photo" && photoState === "loading";
   const frame = position?.frame;
+  const variant = cardStyle(shot.id);
   const style = {
     "--intro-delay": `${delay ?? 0}ms`,
     "--frame-layer": layer,
+    "--frame-angle": `${variant.rotation}deg`,
+    "--phone-width": `${variant.width}px`,
     ...(position && frame && {
       "--frame-x": `${frame.x}px`,
       "--frame-y": `${frame.y}px`,
       "--frame-width": `${frame.width}px`,
       "--frame-height": `${frame.height}px`,
-      "--frame-angle": `${position.rotation}deg`,
       "--intro-x": `${position.introX}px`,
       "--intro-y": `${position.introY}px`,
     }),
@@ -141,18 +143,12 @@ function WallCard({ entry, position, layer }: { entry: WallEntry; position?: Pla
             />
           )}
         </div>
-        <figcaption className="live-polaroid-caption">
-          <p className="truncate text-xs font-medium text-[var(--accent)]" title={shot.name ?? undefined}>
-            {shot.name ? `${shot.name} · ` : ""}Table {shot.table}
-          </p>
-          {shot.message && <p className="mt-0.5 line-clamp-2 font-serif text-sm leading-tight" title={shot.message}>{shot.message}</p>}
-        </figcaption>
       </figure>
     </li>
   );
 }
 
-export function PolaroidWall({ coupleNames, initialShots }: { coupleNames: string; initialShots: LiveShot[] | null }) {
+export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null }) {
   const [cards, setCards] = useState<WallEntry[]>(() => (initialShots ?? []).map((shot) => ({ shot, delay: null })));
   const [offline, setOffline] = useState(initialShots === null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -236,26 +232,31 @@ export function PolaroidWall({ coupleNames, initialShots }: { coupleNames: strin
   }
 
   return (
-    <main className="live-wall flex min-h-dvh w-full flex-col gap-3 px-4 py-4 sm:px-8" ref={screen}>
-      <header className="flex flex-wrap items-end justify-between gap-3 px-2">
-        <div>
-          <p className="text-sm font-medium text-[var(--accent)]">{coupleNames}</p>
-          <h1 className="mt-1 font-serif text-3xl sm:text-4xl">Live Polaroid wall</h1>
-          <p className="mt-1 text-sm text-stone-600" role="status">
-            {offline ? "Reconnecting to the photo wall…" : fullscreenError ? "Fullscreen isn’t available in this browser." : `${cards.length} ${cards.length === 1 ? "shot" : "shots"}`}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {supportsFullscreen && (
-            <button className={controlClass} onClick={toggleFullscreen} type="button">
-              {fullscreen ? "Exit fullscreen" : "Fullscreen"}
-            </button>
-          )}
-          <a className="inline-flex min-h-12 items-center px-2 text-sm font-medium text-[var(--accent)] underline underline-offset-4" href="/gallery">
-            Gallery
-          </a>
-        </div>
-      </header>
+    <main className="live-wall flex min-h-dvh w-full flex-col gap-2 px-3 py-2 sm:px-5" ref={screen}>
+      <h1 className="sr-only">Live photo wall</h1>
+      <p className="sr-only" role="status">
+        {offline ? "Reconnecting to the photo wall…" : fullscreenError ? "Fullscreen isn’t available in this browser." : ""}
+      </p>
+      <nav aria-label="Wall controls" className="flex justify-end gap-2">
+        {supportsFullscreen && (
+          <button
+            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            className={iconClass}
+            onClick={toggleFullscreen}
+            title={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            type="button"
+          >
+            <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="20">
+              <path d={fullscreen ? "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5" : "M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"} />
+            </svg>
+          </button>
+        )}
+        <a aria-label="Gallery" className={iconClass} href="/gallery" title="Gallery">
+          <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="20">
+            <path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z" />
+          </svg>
+        </a>
+      </nav>
 
       <ul aria-label="Live shots" className="live-wall-board" data-positioned={layout ? "" : undefined} ref={board}>
         {cards.length === 0 && (
