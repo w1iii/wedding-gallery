@@ -28,21 +28,30 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
   return (
     <main>
       <WeddingBanner compact>
-        <p className="wedding-enter font-display text-3xl">{wedding.coupleNames}</p>
+        <p className="font-display text-3xl">{wedding.coupleNames}</p>
         <time className="wedding-label" dateTime={wedding.date}>{wedding.dateLabel}</time>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <h1 className="font-serif text-4xl leading-tight">Table {table}</h1>
-          <p className="rounded-full bg-ivory px-3 py-1 text-sm font-bold text-navy tabular-nums">{wall.shotsLeft} of {SHOT_LIMIT} shots left</p>
-        </div>
+        <h1 className="mt-3 font-serif text-4xl leading-tight">Table {table}</h1>
       </WeddingBanner>
 
       <div className="mx-auto max-w-2xl px-6 py-7 md:px-8">
-        <p className="mb-4 text-sm text-muted">Other guests can see what you send.</p>
-        {wall.shotsLeft > 0 ? (
-          <ShotComposer key={table} table={table} />
-        ) : (
-          <a className="button-primary" href="/gallery">See the other tables</a>
-        )}
+        <section aria-labelledby="share-heading" className="wedding-enter wedding-enter-rise rounded-2xl border border-line bg-ivory p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="share-heading" className="font-serif text-3xl leading-tight">
+              {wall.shotsLeft > 0 ? "Share a shot" : "Your table’s shots are all used"}
+            </h2>
+            <p className="rounded-full border border-line bg-white px-3 py-1 text-sm font-bold text-navy tabular-nums">
+              {wall.shotsLeft} of {SHOT_LIMIT} shots left
+            </p>
+          </div>
+          <p className="mt-2 text-sm text-muted">Other guests can see what you send.</p>
+          <div className="mt-4">
+            {wall.shotsLeft > 0 ? (
+              <ShotComposer key={table} table={table} />
+            ) : (
+              <a className="button-primary w-full sm:w-auto" href="/gallery">See the other tables</a>
+            )}
+          </div>
+        </section>
 
         <section aria-labelledby="table-shots" className="mt-8 border-t border-line pt-6">
           <h2 id="table-shots" className="font-serif text-3xl leading-tight">This table’s shots</h2>

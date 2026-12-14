@@ -11,14 +11,14 @@
 ## Routes
 
 - `/`: couple names, date, welcome, cover, and link to gallery.
-- `/t/[table]?k=<key>`: event info, table number, shots left, capture and picker buttons, preview/retake, name, greeting, Send with progress and retry, and this table's visible shots. Show “See the other tables” at zero remaining and “Other guests can see what you send.” Show “Please scan the QR code on your table.” for a wrong or missing key.
+- `/t/[table]?k=<key>`: event info, table number, shots left, photo and video capture buttons, preview/retake, name, greeting, Send with progress and retry, and this table's visible shots. Show “See the other tables” at zero remaining and “Other guests can see what you send.” Show “Please scan the QR code on your table.” for a wrong or missing key.
 - `/gallery`: one card stack per table with visible shot count.
 - `/gallery/[table]`: full-screen swipe stack with name and greeting. Videos play inline, tap for sound, and pause when swiped away.
 - All pages are noindex. Gallery data must not be statically cached. Every guest can see visible shots from every table. Never include table keys in gallery data or pages.
 
 ## Media and limits
 
-- Use file inputs: Take photo uses `accept="image/*" capture="environment"`; Record video uses `accept="video/*" capture="environment"`; Choose from phone uses `accept="image/*,video/*"` with no capture attribute.
+- Use file inputs: Take photo uses `accept="image/*" capture="environment"`; Record video uses `accept="video/*" capture="environment"` and shows “10-second max.” No separate file picker button.
 - Resize photos in the browser to at most 2,000 pixels on the long edge and encode as JPEG at about 0.82 quality. Check videos in the browser for a 10-second duration with 0.5 seconds of tolerance and a 50 MB size limit; also enforce the size limit server-side. Show friendly rejection messages.
 - Optional guest name: 40 characters max. Optional greeting: 140 characters max.
 - Five shared slots per table, not per phone. Enforce slots 1–5 and `unique(table_number, slot)` in Postgres. Preview and retake do not claim a slot; Send claims a temporary hold, and only successful confirmation uses a shot. Hidden shots still count toward the limit.

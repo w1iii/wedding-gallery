@@ -5,11 +5,28 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { postShot, resizePhoto, uploadDirect, UploadError } from "@/lib/shot-upload";
 import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_VIDEO_SECONDS, videoPreviewSrc, type MediaType } from "@/lib/wall";
 
-const pickers = [
-  { label: "Take photo", accept: "image/*", capture: "environment" },
-  { label: "Record video", accept: "video/*", capture: "environment" },
-  { label: "Choose from phone", accept: "image/*,video/*", capture: undefined },
+const captureOptions = [
+  { kind: "photo", label: "Take photo", accept: "image/*" },
+  { kind: "video", label: "Record video", accept: "video/*" },
 ] as const;
+
+function CaptureIcon({ kind }: { kind: MediaType }) {
+  return (
+    <svg aria-hidden="true" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24">
+      {kind === "photo" ? (
+        <>
+          <path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
+          <circle cx="12" cy="13" r="3.5" />
+        </>
+      ) : (
+        <>
+          <rect x="3" y="6" width="12" height="12" rx="2" />
+          <path d="m15 10 6-3v10l-6-3" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 type Preview = { url: string; kind: MediaType; file: File };
 type Stage = "preparing" | "uploading" | "confirming" | null;
@@ -25,6 +42,8 @@ export function ShotComposer({ table }: { table: number }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const previewUrl = useRef<string | null>(null);
   const photo = useRef<HTMLImageElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
   const locked = stage !== null || confirmId !== null;
 
@@ -51,11 +70,11 @@ export function ShotComposer({ table }: { table: number }) {
     setNotice("");
     const kind = file.type.startsWith("image/") ? "photo" : file.type.startsWith("video/") ? "video" : null;
     if (!kind) {
-      setError("Choose a photo or video to continue.");
+      setError("We couldn’t open that shot. Take a photo or record a video to try again.");
       return;
     }
     if (kind === "video" && file.size > MAX_MEDIA_BYTES) {
-      setError("This video is too large. Choose a video that is 50 MB or smaller.");
+      setError("This video is too large. Try recording a shorter clip of 50 MB or less.");
       return;
     }
 
@@ -64,7 +83,7 @@ export function ShotComposer({ table }: { table: number }) {
     setPreview({ url, kind, file });
   }
 
-  function showPreviewError(url: string, message = "We couldn’t preview that file. Try taking a new shot or choosing another file.") {
+  function showPreviewError(url: string, message = "We couldn’t preview that shot. Try taking it again.") {
     if (previewUrl.current !== url) return;
     clearPreview();
     setError(message);
@@ -75,7 +94,7 @@ export function ShotComposer({ table }: { table: number }) {
     if (!Number.isFinite(duration) || duration <= 0) {
       showPreviewError(url, "We couldn’t check this video’s length. Try recording it again.");
     } else if (duration > MAX_VIDEO_SECONDS) {
-      showPreviewError(url, "This video is too long. Choose or record a clip of 10 seconds or less.");
+      showPreviewError(url, "This video is too long. Record a new clip of 10 seconds or less.");
     } else {
       setPreviewReady(true);
     }
@@ -132,19 +151,26 @@ export function ShotComposer({ table }: { table: number }) {
 
   return (
     <form aria-label="Share a shot" onSubmit={send}>
-      <div className="grid grid-cols-2 gap-2">
-        {pickers.map((picker, index) => (
-          <label key={picker.label} className={index === 2 ? "col-span-2" : ""}>
+      <div className="grid gap-2 min-[360px]:grid-cols-2">
+        {captureOptions.map(({ kind, label, accept }) => (
+          <label key={kind} className="relative flex">
             <input
-              accept={picker.accept}
-              capture={picker.capture}
+              accept={accept}
+              aria-describedby={kind === "video" ? "capture-video-limit" : undefined}
+              aria-labelledby={`capture-${kind}-label`}
+              capture="environment"
               className="peer sr-only"
               disabled={locked}
               onChange={selectFile}
+              ref={kind === "photo" ? photoInput : videoInput}
               type="file"
             />
-            <span className="button-secondary w-full cursor-pointer bg-ivory px-2 hover:bg-paper peer-disabled:cursor-default peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy">
-              {picker.label}
+            <span className={`flex min-h-16 w-full cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm leading-tight font-bold peer-disabled:cursor-default peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy sm:px-4 ${kind === "photo" ? "border-navy bg-navy text-white hover:bg-navy/90" : "border-line bg-white text-navy hover:bg-paper"}`}>
+              <CaptureIcon kind={kind} />
+              <span>
+                <span id={`capture-${kind}-label`} className="block">{label}</span>
+                {kind === "video" && <span id="capture-video-limit" className="mt-0.5 block text-xs font-normal text-muted">10-second max</span>}
+              </span>
             </span>
           </label>
         ))}
@@ -153,13 +179,24 @@ export function ShotComposer({ table }: { table: number }) {
       {error && <p className="mt-3 rounded-lg border border-line bg-ivory p-3 text-sm font-bold text-navy" role="alert">{error}</p>}
       {notice && <p className="mt-3 rounded-lg border border-line bg-ivory p-3 text-sm" role="status">{notice}</p>}
 
-      <div hidden={!preview} className="mt-5 rounded-xl border border-line bg-ivory p-4">
+      <div hidden={!preview} className={`mt-4 rounded-xl border border-line bg-white p-3 sm:p-4${previewReady ? " wedding-enter wedding-enter-rise" : ""}`}>
         {preview && (
           <>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
+              <h3 className="font-serif text-2xl leading-tight">Preview</h3>
+              <button
+                className="min-h-12 rounded px-2 text-sm font-bold text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy disabled:opacity-60"
+                disabled={locked}
+                onClick={() => (preview.kind === "photo" ? photoInput : videoInput).current?.click()}
+                type="button"
+              >
+                {preview.kind === "photo" ? "Retake photo" : "Record again"}
+              </button>
+            </div>
             {preview.kind === "photo" ? (
               <img
                 alt="Your photo preview"
-                className={`max-h-80 w-full rounded-lg bg-paper object-contain${previewReady ? " wedding-enter" : ""}`}
+                className="max-h-80 w-full rounded-lg bg-paper object-contain"
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}
                 onLoad={() => { if (previewUrl.current === preview.url) setPreviewReady(true); }}
@@ -169,7 +206,7 @@ export function ShotComposer({ table }: { table: number }) {
             ) : (
               <video
                 aria-label="Your video preview"
-                className={`max-h-80 w-full rounded-lg bg-paper${previewReady ? " wedding-enter" : ""}`}
+                className="max-h-80 w-full rounded-lg bg-paper"
                 controls
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}
@@ -179,13 +216,10 @@ export function ShotComposer({ table }: { table: number }) {
                 src={videoPreviewSrc(preview.url)}
               />
             )}
-            <button className="min-h-12 rounded text-sm font-bold text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy disabled:opacity-60" disabled={locked} onClick={clearPreview} type="button">
-              Retake or choose again
-            </button>
           </>
         )}
 
-        <div className="mt-2 grid gap-4">
+        <div className="mt-4 grid gap-4">
           <label className="grid gap-1 text-sm font-bold">
             Name (optional)
             <input className="min-h-12 rounded-lg border border-line bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-navy" maxLength={GUEST_NAME_LIMIT} name="name" readOnly={locked} type="text" />
