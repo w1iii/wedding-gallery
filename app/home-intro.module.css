@@ -47,19 +47,6 @@
   .typedCopy > span {
     animation: type-letter 1ms step-end var(--letter-delay) backwards;
   }
-
-  .action {
-    animation: fade-link 300ms ease-out 2650ms backwards;
-  }
-
-  .action + .action {
-    animation-delay: 2800ms;
-  }
-
-  .actions:focus-within .action,
-  .action:hover {
-    opacity: 1 !important;
-  }
 }
 
 @keyframes write-stroke {
@@ -71,8 +58,4 @@
 @keyframes type-letter {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-@keyframes fade-link {
-  from { opacity: 0; }
 }
