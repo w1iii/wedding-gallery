@@ -1,19 +1,13 @@
 import { wedding } from "@/config/wedding";
-import { HandwrittenNames, TypedCopy } from "./home-intro";
+import { TypedCopy } from "./home-intro";
 import styles from "./home-intro.module.css";
-import { WeddingBackdrop } from "./wedding-design";
+import { WeddingHero } from "./wedding-hero";
 
 export default function Home() {
   return (
-    <main className="relative isolate flex min-h-dvh flex-col items-center justify-center gap-8 px-6 py-10 text-center text-ivory">
-      <WeddingBackdrop view="hero" />
-      <header className="flex w-full flex-col items-center gap-2">
-        <p className="wedding-label"><TypedCopy start={80}>Wedding photo wall</TypedCopy></p>
-        <HandwrittenNames names={wedding.coupleNames} />
-        <time className="wedding-label text-lg" dateTime={wedding.date}><TypedCopy start={400}>{wedding.dateLabel}</TypedCopy></time>
-      </header>
+    <WeddingHero>
       <div className={`${styles.actions} flex w-full max-w-md flex-col items-center gap-4`}>
-        <p className="text-[0.9375rem] leading-6 text-pretty"><TypedCopy start={620}>{wedding.welcome}</TypedCopy></p>
+        <p className="text-[0.9375rem] leading-6 text-pretty"><TypedCopy start={620}>{`${wedding.welcome} ${wedding.scanPrompt}`}</TypedCopy></p>
         <a className={`${styles.action} button-primary mt-2 w-full border-white/35 tracking-wide shadow-md focus-visible:outline-ivory`} href="/gallery">
           <svg aria-hidden="true" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24">
             <rect height="13" rx="2" width="15" x="6" y="4" />
@@ -26,6 +20,6 @@ export default function Home() {
           Live photo wall
         </a>
       </div>
-    </main>
+    </WeddingHero>
   );
 }

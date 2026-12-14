@@ -2,6 +2,7 @@ import { wedding } from "@/config/wedding";
 import { readTableWall } from "@/lib/server/table-wall";
 import { parseTableNumber, SHOT_LIMIT, videoPreviewSrc } from "@/lib/wall";
 import { WeddingBanner } from "../../wedding-design";
+import { WeddingHero } from "../../wedding-hero";
 import { ShotComposer } from "./shot-composer";
 
 export default async function TablePage({ params, searchParams }: PageProps<"/t/[table]">) {
@@ -26,14 +27,9 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
   }
 
   return (
-    <main>
-      <WeddingBanner compact>
-        <p className="font-display text-3xl">{wedding.coupleNames}</p>
-        <time className="wedding-label" dateTime={wedding.date}>{wedding.dateLabel}</time>
-        <h1 className="mt-3 font-serif text-4xl leading-tight">Table {table}</h1>
-      </WeddingBanner>
-
-      <div className="mx-auto max-w-2xl px-6 py-7 md:px-8">
+    <WeddingHero table={table}>
+      <p className="text-[0.9375rem] leading-6 text-pretty">{wedding.welcome}</p>
+      <div className="flex w-full max-w-md flex-col gap-4 text-left text-ink">
         <section aria-labelledby="share-heading" className="wedding-enter wedding-enter-rise rounded-2xl border border-line bg-ivory p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 id="share-heading" className="font-serif text-3xl leading-tight">
@@ -53,10 +49,10 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
           </div>
         </section>
 
-        <section aria-labelledby="table-shots" className="mt-8 border-t border-line pt-6">
+        <section aria-labelledby="table-shots" className="rounded-2xl border border-line bg-ivory p-4 sm:p-6">
           <h2 id="table-shots" className="font-serif text-3xl leading-tight">This table’s shots</h2>
           {wall.shots.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-line bg-ivory p-4 text-sm text-muted">No shots to show yet.</p>
+            <p className="mt-3 text-sm text-muted">No shots to show yet.</p>
           ) : (
             <ul className="mt-4 grid grid-cols-2 gap-4">
               {wall.shots.map((shot) => (
@@ -86,9 +82,9 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
           )}
         </section>
         {wall.shotsLeft > 0 && (
-          <a className="button-secondary mt-4" href="/gallery">See the other tables</a>
+          <a className="button-secondary self-center" href="/gallery">See the other tables</a>
         )}
       </div>
-    </main>
+    </WeddingHero>
   );
 }
