@@ -44,6 +44,21 @@
   background: #f5f5f4;
 }
 
+.live-mobile-stack {
+  width: min(100% - 2rem, clamp(14rem, 100dvh - 11rem, 28rem));
+  margin: 0 auto;
+  padding: 1rem 0;
+}
+
+.live-mobile-stack .swiper {
+  overflow: visible;
+}
+
+.live-mobile-stack .live-mobile-slide {
+  height: auto;
+  overflow: visible;
+}
+
 .live-wall-card[data-new] .live-polaroid {
   animation: polaroid-arrive 440ms cubic-bezier(0.22, 0.68, 0.32, 1) var(--intro-delay, 0ms) both;
 }

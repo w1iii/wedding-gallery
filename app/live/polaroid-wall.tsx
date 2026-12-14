@@ -1,13 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import type { Swiper as SwiperInstance } from "swiper";
+import { A11y, EffectCards } from "swiper/modules";
+import { Swiper, SwiperSlide } from "swiper/react";
 import { wedding } from "@/config/wedding";
 import type { LiveShot } from "@/lib/wall";
 import { WeddingBackdrop } from "../wedding-design";
 import { cardStyle, moveCard, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
+import "swiper/css";
+import "swiper/css/a11y";
+import "swiper/css/effect-cards";
 import "./polaroid-wall.css";
 
 const PROJECTOR_QUERY = "(min-width: 768px) and (min-height: 500px)";
+const MOBILE_QUERY = "(width < 768px), (height < 500px) and (pointer: coarse)";
 const POLL_MS = 5_000;
 const controlClass = "inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-ink";
 const iconClass = "button-secondary size-11 min-h-11 shrink-0 bg-ivory p-0 shadow-md hover:bg-paper focus-visible:outline-ivory";
@@ -226,6 +233,96 @@ function WallCard({ entry, position, onMove, onRaise }: {
   );
 }
 
+function StackPhoto({ shot, active }: { shot: LiveShot; active: boolean }) {
+  const [unavailable, setUnavailable] = useState(false);
+  return unavailable ? (
+    <p className="absolute inset-0 grid place-items-center p-2 text-center text-xs text-stone-600">Photo unavailable</p>
+  ) : (
+    <img
+      alt={`Photo from Table ${shot.table}`}
+      className="absolute inset-0 h-full w-full object-contain select-none"
+      draggable={false}
+      loading={active ? "eager" : "lazy"}
+      onError={() => setUnavailable(true)}
+      src={shot.url}
+    />
+  );
+}
+
+function LiveShotStack({ shots }: { shots: LiveShot[] }) {
+  const swiper = useRef<SwiperInstance | null>(null);
+  const syncedShots = useRef(shots);
+  const [selection, setSelection] = useState({ id: shots[0].id, index: 0 });
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const selectedIndex = shots.findIndex((shot) => shot.id === selection.id);
+  const active = selectedIndex >= 0 ? selectedIndex : Math.min(selection.index, shots.length - 1);
+  const activeId = shots[active].id;
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduceMotion(preference.matches);
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
+
+  useLayoutEffect(() => {
+    // Keep the same shot even if moderation shifted its index. If removed,
+    // use the next card at that index, or the last one if there is no next.
+    const instance = swiper.current;
+    if (instance && instance.activeIndex !== active) instance.slideTo(active, 0, false);
+    syncedShots.current = shots;
+    if (selection.id !== activeId || selection.index !== active) {
+      setSelection({ id: activeId, index: active });
+    }
+  }, [active, activeId, selection, shots]);
+
+  const buttonClass = "button-secondary min-h-12 bg-ivory px-3 shadow-md hover:bg-paper focus-visible:outline-ivory";
+
+  return (
+    <section aria-label="Live shot stack" className="live-mobile-stack">
+      <Swiper
+        a11y={{ slideLabelMessage: "Shot {{index}} of {{slidesLength}}" }}
+        cardsEffect={{ perSlideOffset: 6, perSlideRotate: 2, slideShadows: false }}
+        effect="cards"
+        followFinger={!reduceMotion}
+        modules={[A11y, EffectCards]}
+        noSwipingSelector="button"
+        onSlideChange={(instance) => {
+          // Swiper can also emit during its own slide-list reconciliation.
+          if (syncedShots.current !== shots) return;
+          const index = instance.activeIndex;
+          if (shots[index]) setSelection({ id: shots[index].id, index });
+        }}
+        onSwiper={(instance) => { swiper.current = instance; }}
+        speed={reduceMotion ? 0 : 300}
+      >
+        {shots.map((shot, index) => (
+          <SwiperSlide aria-hidden={index !== active} className="live-mobile-slide" key={shot.id}>
+            <figure className="live-polaroid">
+              <div className="live-polaroid-window">
+                {shot.mediaType === "photo" ? (
+                  <StackPhoto active={index === active} key={shot.url} shot={shot} />
+                ) : index === active ? (
+                  <WallVideo key={shot.url} url={shot.url} />
+                ) : (
+                  <span className="absolute inset-0 grid place-items-center text-sm text-muted">Video</span>
+                )}
+              </div>
+            </figure>
+          </SwiperSlide>
+        ))}
+      </Swiper>
+      <div className="relative z-10 mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <button className={`${buttonClass} justify-self-start`} disabled={active === 0} onClick={() => swiper.current?.slidePrev()} type="button">Previous</button>
+        <p aria-live="polite" className="rounded-full bg-black/65 px-3 py-1 text-center text-sm whitespace-nowrap tabular-nums">{active + 1} / {shots.length}</p>
+        <button className={`${buttonClass} justify-self-end`} disabled={active === shots.length - 1} onClick={() => swiper.current?.slideNext()} type="button">Next</button>
+      </div>
+      {shots.length > 1 && <p className="mt-2 text-center text-sm">Swipe to see more shots.</p>}
+    </section>
+  );
+}
+
 export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null }) {
   const [cards, setCards] = useState<WallEntry[]>(() => (initialShots ?? []).map((shot, index) => ({
     shot, delay: null, layer: index + 1,
@@ -236,9 +333,11 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   const [fullscreenError, setFullscreenError] = useState(false);
   const [boardSize, setBoardSize] = useState<BoardSize | null>(null);
   const [layout, setLayout] = useState<WallLayout | null>(null);
+  const [mobile, setMobile] = useState(false);
   const screen = useRef<HTMLElement>(null);
   const board = useRef<HTMLUListElement>(null);
   const positioned = boardSize ? layout : null;
+  const shots = useMemo(() => cards.map(({ shot }) => shot), [cards]);
 
   const raise = useCallback((id: string) => {
     setCards((current) => {
@@ -285,8 +384,19 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   }, []);
 
   useLayoutEffect(() => {
+    const query = window.matchMedia(MOBILE_QUERY);
+    const sync = () => setMobile(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useLayoutEffect(() => {
     const element = board.current;
-    if (!element) return;
+    if (!element) {
+      setBoardSize(null);
+      return;
+    }
     const projector = window.matchMedia(PROJECTOR_QUERY);
     const measure = () => {
       const next = projector.matches ? { width: element.clientWidth, height: element.clientHeight } : null;
@@ -300,7 +410,7 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
       observer.disconnect();
       projector.removeEventListener("change", measure);
     };
-  }, []);
+  }, [mobile]);
 
   useLayoutEffect(() => {
     if (boardSize) setLayout((current) => placeCards(cards.map(({ shot }) => shot.id), boardSize, current));
@@ -364,25 +474,27 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
         </nav>
       </header>
 
-      <ul aria-label="Live shots" className="live-wall-board" data-positioned={positioned ? "" : undefined} ref={board}>
-        {cards.length === 0 && (
-          <li className="col-span-full pt-10 text-center">
-            <div className="mx-auto max-w-sm rounded-xl border border-line bg-ivory p-5 text-ink">
-              <p className="font-serif text-2xl">{offline ? "Checking for shots…" : "Waiting for the first shot"}</p>
-              <p className="mt-2 text-sm text-muted">New photos and videos appear here as guests send them.</p>
-            </div>
-          </li>
-        )}
-        {cards.map((entry) => (
-          <WallCard
-            entry={entry}
-            key={entry.shot.id}
-            onMove={move}
-            onRaise={raise}
-            position={positioned?.placements.get(entry.shot.id)}
-          />
-        ))}
-      </ul>
+      {mobile && shots.length > 0 ? <LiveShotStack shots={shots} /> : (
+        <ul aria-label="Live shots" className="live-wall-board" data-positioned={positioned ? "" : undefined} ref={board}>
+          {cards.length === 0 && (
+            <li className="col-span-full pt-10 text-center">
+              <div className="mx-auto max-w-sm rounded-xl border border-line bg-ivory p-5 text-ink">
+                <p className="font-serif text-2xl">{offline ? "Checking for shots…" : "Waiting for the first shot"}</p>
+                <p className="mt-2 text-sm text-muted">New photos and videos appear here as guests send them.</p>
+              </div>
+            </li>
+          )}
+          {cards.map((entry) => (
+            <WallCard
+              entry={entry}
+              key={entry.shot.id}
+              onMove={move}
+              onRaise={raise}
+              position={positioned?.placements.get(entry.shot.id)}
+            />
+          ))}
+        </ul>
+      )}
     </main>
   );
 }
