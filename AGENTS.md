@@ -4,7 +4,7 @@
 
 - Build a minimal, mobile-first demo. Guests scan a table QR code, send media, and browse all visible shots without signing up or installing an app.
 - Use latest stable Next.js App Router with TypeScript, Tailwind CSS, Supabase Postgres and Storage (`@supabase/supabase-js`), Swiper Cards, and `qrcode`. Target Vercel. Check current official docs before using each API. Ask before adding dependencies outside this stack.
-- Use a white background, dark text, one CSS accent variable, and large tap targets. No animation beyond swiping.
+- Use a white background, dark text, one CSS accent variable, and large tap targets. Allow brief, optional UI motion alongside swiping. Respect reduced motion; avoid loops and full-page transitions.
 - No login, admin page, slideshow, theming, or custom camera/video recorder.
 - Work in order and stop after each phase with test instructions: (1) setup, schema, seed; (2) table landing; (3) upload, limits, concurrency test; (4) gallery and swipe viewer; (5) QR, download, setup and deploy README.
 
@@ -42,3 +42,21 @@
 - `scripts/download.ts`: download visible shots to one folder per table.
 - `.env.example`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `BASE_URL`.
 - Ignore `.env.local` and `qr-codes/`. Never commit secrets or generated table QR codes.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

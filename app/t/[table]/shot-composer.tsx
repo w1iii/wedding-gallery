@@ -159,7 +159,7 @@ export function ShotComposer({ table }: { table: number }) {
             {preview.kind === "photo" ? (
               <img
                 alt="Your photo preview"
-                className="max-h-80 w-full rounded-lg bg-paper object-contain"
+                className={`max-h-80 w-full rounded-lg bg-paper object-contain${previewReady ? " wedding-enter" : ""}`}
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}
                 onLoad={() => { if (previewUrl.current === preview.url) setPreviewReady(true); }}
@@ -169,7 +169,7 @@ export function ShotComposer({ table }: { table: number }) {
             ) : (
               <video
                 aria-label="Your video preview"
-                className="max-h-80 w-full rounded-lg bg-paper"
+                className={`max-h-80 w-full rounded-lg bg-paper${previewReady ? " wedding-enter" : ""}`}
                 controls
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}

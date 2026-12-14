@@ -23,6 +23,27 @@
 }
 
 @layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .wedding-enter {
+      animation: wedding-enter 180ms ease-out;
+    }
+
+    .wedding-enter-rise {
+      --wedding-enter-offset: 6px;
+    }
+
+    .wedding-enter:focus-within {
+      animation-duration: 0s;
+    }
+
+    @keyframes wedding-enter {
+      from {
+        opacity: 0.8;
+        translate: 0 var(--wedding-enter-offset, 0px);
+      }
+    }
+  }
+
   .wedding-backdrop {
     @apply pointer-events-none absolute inset-0 -z-10 overflow-hidden;
     background-color: #242a23;

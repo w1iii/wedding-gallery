@@ -17,7 +17,7 @@ export default async function GalleryTablePage({ params }: PageProps<"/gallery/[
     <main className="relative isolate flex min-h-dvh w-full flex-col overflow-x-clip text-ivory">
       <WeddingBackdrop view="live" />
       <header className="mx-auto flex w-full max-w-7xl flex-wrap items-start justify-between gap-x-4 gap-y-2 px-6 pt-4 sm:px-8">
-        <div>
+        <div className="wedding-enter">
           <p className="font-display text-3xl leading-tight md:text-5xl">{wedding.coupleNames}</p>
           <h1 className="wedding-label mt-1">Table {table}</h1>
         </div>

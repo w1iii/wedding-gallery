@@ -332,7 +332,7 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
         {offline ? "Reconnecting to the photo wall…" : fullscreenError ? "Fullscreen isn’t available in this browser." : ""}
       </p>
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-3 pt-2 pb-1">
-        <div className="min-w-0">
+        <div className="wedding-enter min-w-0">
           <p className="font-display text-3xl leading-tight md:text-5xl">{wedding.coupleNames}</p>
           <div className="wedding-label mt-1 flex flex-wrap items-baseline gap-x-2">
             <h1>Live photo wall</h1>

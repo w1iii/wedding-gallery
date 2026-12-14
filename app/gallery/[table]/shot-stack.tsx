@@ -75,6 +75,15 @@ function ActiveVideo({ url }: { url: string }) {
 export function ShotStack({ shots, table }: { shots: VisibleShot[]; table: number }) {
   const swiper = useRef<SwiperInstance | null>(null);
   const [active, setActive] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(true);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduceMotion(preference.matches);
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
 
   return (
     <section aria-label={`Swipe through shots from Table ${table}`} className="w-full max-w-[clamp(15rem,calc(100dvh-18rem),30rem)]">
@@ -82,10 +91,12 @@ export function ShotStack({ shots, table }: { shots: VisibleShot[]; table: numbe
         a11y={{ slideLabelMessage: "Shot {{index}} of {{slidesLength}}" }}
         cardsEffect={{ perSlideOffset: 6, perSlideRotate: 2, slideShadows: false }}
         effect="cards"
+        followFinger={!reduceMotion}
         keyboard={{ enabled: true, onlyInViewport: true }}
         modules={[A11y, EffectCards, Keyboard]}
         onSlideChange={(instance) => setActive(instance.activeIndex)}
         onSwiper={(instance) => { swiper.current = instance; }}
+        speed={reduceMotion ? 0 : 300}
       >
         {shots.map((shot, index) => (
           <SwiperSlide className="h-auto! overflow-visible!" key={shot.id}>

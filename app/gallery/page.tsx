@@ -20,9 +20,9 @@ export default async function GalleryPage() {
 
       <div className="mx-auto w-full max-w-5xl px-6 py-8 md:px-8 md:py-12">
         {tables.length === 0 ? (
-          <p className="rounded-xl border border-line bg-ivory p-5 text-muted">No tables yet.</p>
+          <p className="wedding-enter rounded-xl border border-line bg-ivory p-5 text-muted">No tables yet.</p>
         ) : (
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 md:gap-8">
+          <ul className="wedding-enter wedding-enter-rise grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 md:gap-8">
             {tables.map(({ table, count, coverUrl }) => {
               const caption = (
                 <>

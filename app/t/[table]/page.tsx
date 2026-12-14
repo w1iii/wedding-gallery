@@ -28,7 +28,7 @@ export default async function TablePage({ params, searchParams }: PageProps<"/t/
   return (
     <main>
       <WeddingBanner compact>
-        <p className="font-display text-3xl">{wedding.coupleNames}</p>
+        <p className="wedding-enter font-display text-3xl">{wedding.coupleNames}</p>
         <time className="wedding-label" dateTime={wedding.date}>{wedding.dateLabel}</time>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h1 className="font-serif text-4xl leading-tight">Table {table}</h1>

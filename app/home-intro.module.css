@@ -1,0 +1,78 @@
+.signature {
+  display: none;
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .staticName {
+    display: none;
+  }
+
+  .signature {
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    width: min(100%, 30rem);
+    margin-inline: auto;
+  }
+
+  .signature > svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .signature > svg + svg {
+    width: 69%;
+  }
+
+  @media (min-width: 48rem) {
+    .signature {
+      /* Match viewBox widths so both halves share the same writing baseline. */
+      grid-template-columns: minmax(0, 438fr) minmax(0, 302fr);
+      width: min(100%, 56rem);
+    }
+
+    .signature > svg + svg {
+      width: 100%;
+    }
+  }
+
+  .pen {
+    animation: write-stroke linear both;
+    stroke: currentColor;
+    stroke-dasharray: 1 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .typedCopy > span {
+    animation: type-letter 1ms step-end var(--letter-delay) backwards;
+  }
+
+  .action {
+    animation: fade-link 300ms ease-out 2650ms backwards;
+  }
+
+  .action + .action {
+    animation-delay: 2800ms;
+  }
+
+  .actions:focus-within .action,
+  .action:hover {
+    opacity: 1 !important;
+  }
+}
+
+@keyframes write-stroke {
+  from { opacity: 0; stroke-dashoffset: 1; }
+  3% { opacity: 1; }
+  to { opacity: 1; stroke-dashoffset: 0; }
+}
+
+@keyframes type-letter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fade-link {
+  from { opacity: 0; }
+}

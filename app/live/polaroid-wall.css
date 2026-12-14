@@ -105,6 +105,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .live-wall-card[data-new] .live-polaroid {
-    animation: none;
+    /* Complete immediately so animationend still marks this arrival as done. */
+    animation-delay: 0s;
+    animation-duration: 0s;
+    animation-fill-mode: none;
   }
 }
