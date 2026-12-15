@@ -56,7 +56,13 @@ For a projector, open `/live` and select **Fullscreen**. All visible shots stay 
    BASE_URL=https://your-wedding.vercel.app npm run qr
    ```
 
-   The script writes `qr-codes/table-1.png`, `qr-codes/table-2.png`, and so on. Each PNG uses high error correction. Scan at least one production code before printing. Keep the PNGs private: each contains its table's upload key.
+   The script writes a QR PNG and a standalone printable HTML card for each table, such as `qr-codes/table-1.png` and `qr-codes/table-1.html`. Both use high-error-correction codes. Keep generated files private outside the event: each code contains its table's upload key.
+
+## Print tabletop QR cards
+
+- Preview the design without Supabase credentials: run `npm run qr -- --preview`, then open `qr-codes/preview.html`. The preview has a placeholder, not a scannable code.
+- To print live cards, generate them using the production `BASE_URL` above. Open each `table-*.html` in a browser and print on **4 × 6-inch portrait** paper at **100% / actual size**. Turn off headers and footers and turn on background graphics for the full palette.
+- Scan a full-size test print with a phone before printing the set. Check that it opens the production upload page for the table number printed on the card.
 
 ## Moderate and download shots
 
