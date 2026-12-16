@@ -67,26 +67,19 @@
   animation: polaroid-arrive 440ms cubic-bezier(0.22, 0.68, 0.32, 1) var(--intro-delay, 0ms) both;
 }
 
-.live-wall-card[data-new="center"] .live-polaroid {
-  animation-name: polaroid-arrive-center;
-  animation-duration: 1150ms;
-  animation-delay: 0ms;
-  animation-timing-function: cubic-bezier(0.3, 0.62, 0.46, 1);
-}
-
 @keyframes polaroid-arrive {
   from { transform: translate(var(--intro-x, -45vw), var(--intro-y, 0px)) rotate(1deg); opacity: 0; }
   75% { opacity: 1; }
   to { transform: translate(0, 0) rotate(0); opacity: 1; }
 }
 
-@keyframes polaroid-arrive-center {
+@keyframes polaroid-spin-to-slot {
   from {
-    transform: translate(var(--spin-x), var(--spin-y)) rotate(-1turn);
-    animation-timing-function: cubic-bezier(0.32, 0.29, 0.72, 0.57);
+    transform: translateX(var(--spin-offset)) rotate(calc(var(--frame-angle) - 260deg));
   }
-  52% { transform: translate(var(--curve-x), var(--curve-y)) rotate(-0.5turn); }
-  to { transform: translate(0, 0) rotate(0turn); }
+  to {
+    transform: translateX(0) rotate(var(--frame-angle));
+  }
 }
 
 @media (min-width: 768px) and (min-height: 500px) {
@@ -116,12 +109,9 @@
     height: var(--frame-height);
   }
 
-  .live-wall-board[data-positioned] .live-wall-card[data-center="pinned"] {
+  .live-wall-board[data-positioned] .live-wall-card[data-spinning] {
+    animation: polaroid-spin-to-slot 1300ms cubic-bezier(0.28, 0.62, 0.42, 1) both;
     z-index: calc(var(--wall-top-layer) + 1);
-  }
-
-  .live-wall-board[data-positioned] .live-wall-card[data-center="entering"] {
-    z-index: calc(var(--wall-top-layer) + 2);
   }
 
   .live-wall-board[data-positioned] .live-polaroid-window {
@@ -129,7 +119,7 @@
     cursor: default;
   }
 
-  .live-wall-board[data-positioned] .live-wall-card:not([data-center]) .live-polaroid {
+  .live-wall-board[data-positioned] .live-wall-card[tabindex="0"] .live-polaroid {
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -147,6 +137,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .live-wall-board[data-positioned] .live-wall-card[data-spinning],
   .live-wall-card[data-new] .live-polaroid {
     /* Complete immediately so animationend still marks this arrival as done. */
     animation-delay: 0s;

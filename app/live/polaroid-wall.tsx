@@ -8,7 +8,7 @@ import { wedding } from "@/config/wedding";
 import type { LiveShot } from "@/lib/wall";
 import { WeddingBackdrop } from "../wedding-design";
 import { initialWallFeed, mergeShots, topLayer, type WallEntry } from "./wall-arrivals";
-import { cardStyle, centerCard, moveCard, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
+import { cardStyle, moveCard, placeCards, slotEntry, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
 import "swiper/css";
 import "swiper/css/a11y";
 import "swiper/css/effect-cards";
@@ -84,28 +84,28 @@ function WallVideo({ url }: { url: string }) {
   );
 }
 
-type CenterPhase = "queued" | "entering" | "pinned";
+type SpinPhase = "queued" | "entering";
 
-function WallCard({ entry, position, centerPhase, spin, onCenterEnd, onMove, onRaise }: {
+function WallCard({ entry, position, spinPhase, spinOffset, onSpinEnd, onMove, onRaise }: {
   entry: WallEntry;
   position?: Placement;
-  centerPhase?: CenterPhase;
-  spin?: ReturnType<typeof centerCard>;
-  onCenterEnd: (order: number, ready: boolean) => void;
+  spinPhase?: SpinPhase;
+  spinOffset?: number;
+  onSpinEnd: (order: number) => void;
   onMove: (id: string, x: number, y: number) => void;
   onRaise: (id: string) => void;
 }) {
-  const { shot, delay, layer, centerIntro } = entry;
+  const { shot, delay, layer, spinOrder } = entry;
   const [photoState, setPhotoState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [dragging, setDragging] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   const grip = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
   const waitingForPhoto = delay !== null && shot.mediaType === "photo" && photoState === "loading";
   const frame = position?.frame;
-  const canMove = Boolean(position && !centerPhase);
-  const hidden = waitingForPhoto || centerPhase === "queued" || (centerPhase === "entering" && photoState === "unavailable");
-  const intro = centerPhase === "entering" && !hidden ? "center" :
-    !centerPhase && !(position && centerIntro !== undefined) && delay !== null && !hidden && !introDone ? "edge" : undefined;
+  const canMove = Boolean(position && !spinPhase);
+  const hidden = waitingForPhoto || spinPhase === "queued" || (spinPhase === "entering" && photoState === "unavailable");
+  const spinning = spinPhase === "entering" && !hidden;
+  const edgeIntro = !spinPhase && !(position && spinOrder !== undefined) && delay !== null && !hidden && !introDone;
   const variant = cardStyle(shot.id);
   const style = {
     "--intro-delay": `${delay ?? 0}ms`,
@@ -120,20 +120,17 @@ function WallCard({ entry, position, centerPhase, spin, onCenterEnd, onMove, onR
       "--intro-x": `${position.introX}px`,
       "--intro-y": `${position.introY}px`,
     }),
-    ...(spin && {
-      "--spin-x": `${spin.start.x}px`,
-      "--spin-y": `${spin.start.y}px`,
-      "--curve-x": `${spin.curve.x}px`,
-      "--curve-y": `${spin.curve.y}px`,
+    ...(spinOffset !== undefined && {
+      "--spin-offset": `${spinOffset}px`,
     }),
   } as CSSProperties;
 
   useEffect(() => {
-    if (centerPhase === "entering" && centerIntro !== undefined && photoState === "unavailable") {
+    if (spinPhase === "entering" && spinOrder !== undefined && photoState === "unavailable") {
       setIntroDone(true);
-      onCenterEnd(centerIntro, false);
+      onSpinEnd(spinOrder);
     }
-  }, [centerPhase, centerIntro, onCenterEnd, photoState]);
+  }, [spinPhase, spinOrder, onSpinEnd, photoState]);
 
   function grab(event: PointerEvent<HTMLLIElement>) {
     if (!position || !canMove || event.button !== 0 || !event.isPrimary ||
@@ -188,14 +185,14 @@ function WallCard({ entry, position, centerPhase, spin, onCenterEnd, onMove, onR
     <li
       aria-label={canMove ? `Polaroid from Table ${shot.table}. Use arrow keys to move.` : undefined}
       className={`live-wall-card${hidden ? " invisible" : ""}`}
-      data-center={centerPhase}
       data-dragging={canMove && dragging ? "" : undefined}
-      data-new={intro}
+      data-new={edgeIntro ? "" : undefined}
+      data-spinning={spinning ? "" : undefined}
       onAnimationEnd={(event) => {
         if (event.animationName === "polaroid-arrive") setIntroDone(true);
-        if (event.animationName === "polaroid-arrive-center" && centerIntro !== undefined) {
+        if (event.animationName === "polaroid-spin-to-slot" && spinOrder !== undefined) {
           setIntroDone(true);
-          onCenterEnd(centerIntro, true);
+          onSpinEnd(spinOrder);
         }
       }}
       onFocus={() => { if (canMove) onRaise(shot.id); }}
@@ -330,19 +327,16 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   const [boardSize, setBoardSize] = useState<BoardSize | null>(null);
   const [layout, setLayout] = useState<WallLayout | null>(null);
   const [mobile, setMobile] = useState(false);
-  const [center, setCenter] = useState<{ pinned: number | undefined; presented: number }>({ pinned: undefined, presented: 0 });
+  const [lastSpin, setLastSpin] = useState(0);
   const screen = useRef<HTMLElement>(null);
   const board = useRef<HTMLUListElement>(null);
   const positioned = boardSize ? layout : null;
-  const nextCenter = positioned && cards.find(({ centerIntro, shot }) =>
-    centerIntro !== undefined && centerIntro > center.presented && positioned.placements.has(shot.id));
+  const nextSpin = positioned && cards.find(({ spinOrder, shot }) =>
+    spinOrder !== undefined && spinOrder > lastSpin && positioned.placements.has(shot.id));
   const shots = useMemo(() => cards.map(({ shot }) => shot), [cards]);
 
-  const finishCenter = useCallback((order: number, ready: boolean) => {
-    setCenter((current) => order > current.presented ? {
-      pinned: ready ? order : current.pinned,
-      presented: order,
-    } : current);
+  const finishSpin = useCallback((order: number) => {
+    setLastSpin((current) => Math.max(current, order));
   }, []);
 
   const raise = useCallback((id: string) => {
@@ -502,22 +496,19 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
           )}
           {cards.map((entry) => {
             const position = positioned?.placements.get(entry.shot.id);
-            const order = entry.centerIntro;
-            const phase = boardSize && order !== undefined ?
-              entry === nextCenter ? "entering" : order === center.pinned ? "pinned" :
-                order > center.presented ? "queued" : undefined : undefined;
-            const spin = positioned && position && (phase === "entering" || phase === "pinned") ?
-              centerCard(positioned, position) : undefined;
+            const phase = boardSize && entry.spinOrder !== undefined && entry.spinOrder > lastSpin ?
+              entry === nextSpin ? "entering" : "queued" : undefined;
+            const spinOffset = positioned && position && phase === "entering" ? slotEntry(positioned, position) : undefined;
             return (
               <WallCard
-                centerPhase={phase}
                 entry={entry}
                 key={entry.shot.id}
-                onCenterEnd={finishCenter}
                 onMove={move}
                 onRaise={raise}
-                position={spin?.position ?? position}
-                spin={spin}
+                onSpinEnd={finishSpin}
+                position={position}
+                spinOffset={spinOffset}
+                spinPhase={phase}
               />
             );
           })}

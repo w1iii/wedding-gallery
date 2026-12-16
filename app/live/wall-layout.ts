@@ -105,24 +105,13 @@ function rotatedSize(frameWidth: number, rotation: number) {
   };
 }
 
-export function centerCard(board: BoardSize, card: Placement) {
-  const { bounds, frame, rotation } = card;
-  const x = (board.width - bounds.width) / 2;
-  const y = (board.height - bounds.height) / 2;
-  const position = makePlacement(board, { ...bounds, x, y }, frame.width, rotation);
-  const direction = Math.sign(rotation);
-  // Use the full diagonal so the spinning frame starts clear of the edge.
-  const startX = direction * ((board.width + Math.hypot(frame.width, frame.height)) / 2 + EDGE);
-  // Keyframes translate the figure inside a rotated card. Use its local axes.
-  const radians = rotation * Math.PI / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  const local = (dx: number, dy: number) => ({ x: dx * cos + dy * sin, y: dy * cos - dx * sin });
-  return {
-    position,
-    start: local(startX, 0),
-    curve: local(startX * 0.48, -direction * Math.min(36, board.height * 0.08)),
-  };
+export function slotEntry(board: BoardSize, card: Placement) {
+  const { frame } = card;
+  const radius = Math.hypot(frame.width, frame.height) / 2;
+  const slotX = frame.x + frame.width / 2;
+  // Clear both the rotating frame and the wall's 20px horizontal padding.
+  const beyond = radius + 24;
+  return (slotX <= board.width / 2 ? -beyond : board.width + beyond) - slotX;
 }
 
 function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotation: number): Placement {
