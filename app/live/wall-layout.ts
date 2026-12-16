@@ -7,6 +7,7 @@ export type Placement = {
   rotation: number;
   introX: number;
   introY: number;
+  centerIntro: { x: number; y: number; curveX: number; curveY: number };
   moved?: boolean;
 };
 
@@ -102,18 +103,33 @@ function rotatedSize(frameWidth: number, rotation: number) {
   };
 }
 
+function slideFromCenter(board: BoardSize, frame: Box, rotation: number) {
+  const dx = (board.width - frame.width) / 2 - frame.x;
+  const dy = (board.height - frame.height) / 2 - frame.y;
+  // Keyframes translate the figure inside a rotated card. Use its local axes.
+  const radians = rotation * Math.PI / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const x = dx * cos + dy * sin;
+  const y = dy * cos - dx * sin;
+  const bend = Math.min(0.24, 36 / (Math.hypot(x, y) || 1));
+  return { x, y, curveX: x * 0.48 - y * bend, curveY: y * 0.48 + x * bend };
+}
+
 function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotation: number): Placement {
   const frameHeight = Math.floor(frameWidth * 1.08);
+  const frame = {
+    x: bounds.x + (bounds.width - frameWidth) / 2,
+    y: bounds.y + (bounds.height - frameHeight) / 2,
+    width: frameWidth,
+    height: frameHeight,
+  };
   return {
     bounds,
-    frame: {
-      x: bounds.x + (bounds.width - frameWidth) / 2,
-      y: bounds.y + (bounds.height - frameHeight) / 2,
-      width: frameWidth,
-      height: frameHeight,
-    },
+    frame,
     rotation,
     ...slideFrom(board, bounds),
+    centerIntro: slideFromCenter(board, frame, rotation),
   };
 }
 

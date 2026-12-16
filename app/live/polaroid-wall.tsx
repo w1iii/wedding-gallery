@@ -7,6 +7,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { wedding } from "@/config/wedding";
 import type { LiveShot } from "@/lib/wall";
 import { WeddingBackdrop } from "../wedding-design";
+import { initialWallFeed, mergeShots, topLayer, type WallEntry } from "./wall-arrivals";
 import { cardStyle, moveCard, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
 import "swiper/css";
 import "swiper/css/a11y";
@@ -18,38 +19,6 @@ const MOBILE_QUERY = "(width < 768px), (height < 500px) and (pointer: coarse)";
 const POLL_MS = 5_000;
 const controlClass = "inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-ink";
 const iconClass = "button-secondary size-11 min-h-11 shrink-0 bg-ivory p-0 shadow-md hover:bg-paper focus-visible:outline-ivory";
-
-type WallEntry = { shot: LiveShot; delay: number | null; layer: number };
-
-function topLayer(cards: WallEntry[]) {
-  return cards.reduce((layer, card) => Math.max(layer, card.layer), 0);
-}
-
-function mergeShots(current: WallEntry[], incoming: LiveShot[]) {
-  const unseen = new Map(incoming.map((shot) => [shot.id, shot]));
-  const kept: WallEntry[] = [];
-  let changed = false;
-  for (const entry of current) {
-    const shot = unseen.get(entry.shot.id);
-    if (!shot) {
-      changed = true;
-      continue;
-    }
-    unseen.delete(shot.id);
-    const old = entry.shot;
-    if (old.url !== shot.url || old.mediaType !== shot.mediaType || old.table !== shot.table) {
-      kept.push({ ...entry, shot });
-      changed = true;
-    } else {
-      kept.push(entry);
-    }
-  }
-  if (!changed && unseen.size === 0) return current;
-  const highest = topLayer(current);
-  return [...kept, ...Array.from(unseen.values(), (shot, index) => ({
-    shot, delay: Math.min(index, 5) * 55, layer: highest + index + 1,
-  }))];
-}
 
 function WallVideo({ url }: { url: string }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -128,6 +97,7 @@ function WallCard({ entry, position, onMove, onRaise }: {
   const grip = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
   const waitingForPhoto = delay !== null && shot.mediaType === "photo" && photoState === "loading";
   const frame = position?.frame;
+  const centerIntro = entry.centerIntro ? position?.centerIntro : undefined;
   const variant = cardStyle(shot.id);
   const style = {
     "--intro-delay": `${delay ?? 0}ms`,
@@ -141,6 +111,12 @@ function WallCard({ entry, position, onMove, onRaise }: {
       "--frame-height": `${frame.height}px`,
       "--intro-x": `${position.introX}px`,
       "--intro-y": `${position.introY}px`,
+    }),
+    ...(centerIntro && {
+      "--center-x": `${centerIntro.x}px`,
+      "--center-y": `${centerIntro.y}px`,
+      "--curve-x": `${centerIntro.curveX}px`,
+      "--curve-y": `${centerIntro.curveY}px`,
     }),
   } as CSSProperties;
 
@@ -198,8 +174,10 @@ function WallCard({ entry, position, onMove, onRaise }: {
       aria-label={position ? `Polaroid from Table ${shot.table}. Use arrow keys to move.` : undefined}
       className={`live-wall-card${waitingForPhoto ? " invisible" : ""}`}
       data-dragging={position && dragging ? "" : undefined}
-      data-new={delay !== null && !waitingForPhoto && !introDone ? "" : undefined}
-      onAnimationEnd={(event) => { if (event.animationName === "polaroid-arrive") setIntroDone(true); }}
+      data-new={delay !== null && !waitingForPhoto && !introDone ? (centerIntro ? "center" : "edge") : undefined}
+      onAnimationEnd={(event) => {
+        if (event.animationName === "polaroid-arrive" || event.animationName === "polaroid-arrive-center") setIntroDone(true);
+      }}
       onFocus={() => { if (position) onRaise(shot.id); }}
       onKeyDown={moveByKey}
       onLostPointerCapture={release}
@@ -324,9 +302,7 @@ function LiveShotStack({ shots }: { shots: LiveShot[] }) {
 }
 
 export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null }) {
-  const [cards, setCards] = useState<WallEntry[]>(() => (initialShots ?? []).map((shot, index) => ({
-    shot, delay: null, layer: index + 1,
-  })));
+  const [{ cards }, setFeed] = useState(() => initialWallFeed(initialShots ?? []));
   const [offline, setOffline] = useState(initialShots === null);
   const [fullscreen, setFullscreen] = useState(false);
   const [supportsFullscreen, setSupportsFullscreen] = useState(false);
@@ -340,11 +316,14 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   const shots = useMemo(() => cards.map(({ shot }) => shot), [cards]);
 
   const raise = useCallback((id: string) => {
-    setCards((current) => {
-      const highest = topLayer(current);
-      const selected = current.find((card) => card.shot.id === id);
+    setFeed((current) => {
+      const highest = topLayer(current.cards);
+      const selected = current.cards.find((card) => card.shot.id === id);
       if (!selected || selected.layer === highest) return current;
-      return current.map((card) => card === selected ? { ...card, layer: highest + 1 } : card);
+      return {
+        ...current,
+        cards: current.cards.map((card) => card === selected ? { ...card, layer: highest + 1 } : card),
+      };
     });
   }, []);
 
@@ -366,7 +345,7 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
         if (!response.ok) throw new Error("Live feed unavailable.");
         const { shots }: { shots: LiveShot[] } = await response.json();
         if (stopped) return;
-        setCards((current) => mergeShots(current, shots));
+        setFeed((current) => mergeShots(current, shots));
         setOffline(false);
       } catch {
         if (!stopped) setOffline(true);
