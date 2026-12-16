@@ -1,10 +1,12 @@
 import { wedding } from "@/config/wedding";
 import { readTableWall } from "@/lib/server/table-wall";
 import { parseTableNumber, SHOT_LIMIT, videoPreviewSrc } from "@/lib/wall";
+import { FallingFlowers } from "../../falling-flowers";
 import { WeddingHero } from "../../wedding-hero";
 import { ShotComposer } from "./shot-composer";
 
-export async function TableWall({ rawTable, tableKey }: {
+export async function TableWall({ rawTable, tableKey, animateLanding }: {
+  animateLanding?: boolean;
   rawTable: string | string[] | undefined;
   tableKey: string | string[] | undefined;
 }) {
@@ -18,6 +20,7 @@ export async function TableWall({ rawTable, tableKey }: {
         <p className="w-full max-w-md rounded-2xl border border-line bg-ivory p-4 font-serif text-2xl leading-tight text-balance text-ink sm:p-6">
           Please scan the QR code on your table.
         </p>
+        {animateLanding && <FallingFlowers />}
       </WeddingHero>
     );
   }

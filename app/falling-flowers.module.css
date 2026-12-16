@@ -1,0 +1,127 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  --bloom-blue: #a4b9e8;
+  --petal-blue: #7797c6;
+  --edge-blue: #c6d6f1;
+}
+
+.flower {
+  position: absolute;
+  top: var(--top);
+  width: min(var(--size), 6vw);
+  opacity: var(--rest-opacity, 0);
+  translate: -50% -50%;
+  --sway: 7px;
+  --rise: clamp(62px, 16svh, 152px);
+  --roll: 26deg;
+  --duration: 5.8s;
+}
+
+.flower[data-side="left"] {
+  left: min(var(--edge-inset), 3.5vw);
+}
+
+.flower[data-side="right"] {
+  left: calc(100% - min(var(--edge-inset), 3.5vw));
+  --sway: -7px;
+  --roll: -26deg;
+  --duration: 6.7s;
+}
+
+.flower[data-rest] {
+  --rest-opacity: 0.48;
+}
+
+.flower:nth-child(3n) {
+  --duration: 7.4s;
+}
+
+.flower[data-wide] {
+  display: none;
+}
+
+.flower svg {
+  display: block;
+  width: 100%;
+  rotate: var(--tilt);
+}
+
+.bloom, .petal {
+  stroke: var(--edge-blue);
+  stroke-width: 0.85;
+  stroke-linejoin: round;
+}
+
+.bloom {
+  fill: var(--bloom-blue);
+}
+
+.petal {
+  fill: var(--petal-blue);
+}
+
+.veins {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  opacity: 0.52;
+}
+
+.center {
+  fill: var(--accent);
+}
+
+.pollen {
+  fill: var(--edge-blue);
+}
+
+@media (min-width: 640px) {
+  .flower {
+    width: var(--size);
+    --sway: 17px;
+  }
+
+  .flower[data-side="left"] {
+    left: var(--edge-inset);
+  }
+
+  .flower[data-side="right"] {
+    left: calc(100% - var(--edge-inset));
+    --sway: -17px;
+  }
+
+  .flower[data-wide] {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flower {
+    animation: flutter var(--duration) var(--delay) infinite both;
+  }
+}
+
+@keyframes flutter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--rise))) rotate(calc(-1 * var(--roll)));
+  }
+  24% {
+    opacity: 0.66;
+  }
+  52% {
+    transform: translate(var(--sway), calc(-0.45 * var(--rise))) rotate(var(--roll));
+  }
+  72% {
+    opacity: 0.66;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
