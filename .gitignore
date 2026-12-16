@@ -5,6 +5,7 @@
 /.env*
 !/.env.example
 /qr-codes/
+/qr-code-final/
 /downloads/
 *.tsbuildinfo
 /next-env.d.ts
