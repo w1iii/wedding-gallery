@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { postShot, resizePhoto, uploadDirect, UploadError } from "@/lib/shot-upload";
-import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_VIDEO_SECONDS, videoPreviewSrc, type MediaType } from "@/lib/wall";
+import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_VIDEO_SECONDS, type MediaType } from "@/lib/wall";
 
 const captureOptions = [
   { kind: "photo", label: "Take photo", accept: "image/*" },
@@ -212,8 +212,8 @@ export function ShotComposer({ table }: { table: number }) {
                 onError={() => showPreviewError(preview.url)}
                 onLoadedMetadata={(event) => checkDuration(preview.url, event.currentTarget.duration)}
                 playsInline
-                preload="auto"
-                src={videoPreviewSrc(preview.url)}
+                preload="metadata"
+                src={preview.url}
               />
             )}
           </>
