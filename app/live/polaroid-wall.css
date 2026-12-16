@@ -65,7 +65,7 @@
 
 .live-wall-card[data-new="center"] .live-polaroid {
   animation-name: polaroid-arrive-center;
-  animation-duration: 680ms;
+  animation-duration: 1000ms;
   animation-timing-function: cubic-bezier(0.3, 0.55, 0.46, 1);
 }
 
@@ -77,13 +77,16 @@
 
 @keyframes polaroid-arrive-center {
   from {
-    transform: translate(var(--center-x), var(--center-y)) rotate(-10deg);
-    animation-timing-function: cubic-bezier(0.28, 0.48, 0.65, 0.84);
+    transform: translate(var(--center-x), var(--center-y)) rotate(-1turn);
     opacity: 0;
   }
-  20% { opacity: 1; }
-  48% { transform: translate(var(--curve-x), var(--curve-y)) rotate(3deg); }
-  to { transform: translate(0, 0) rotate(0); opacity: 1; }
+  10% {
+    transform: translate(var(--center-x), var(--center-y)) rotate(-1turn);
+    animation-timing-function: cubic-bezier(0.38, 0.14, 0.65, 0.77);
+    opacity: 1;
+  }
+  52% { transform: translate(var(--curve-x), var(--curve-y)) rotate(-0.5turn); }
+  to { transform: translate(0, 0) rotate(0turn); opacity: 1; }
 }
 
 @media (min-width: 768px) and (min-height: 500px) {
