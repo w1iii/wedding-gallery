@@ -36,6 +36,15 @@
       animation-duration: 0s;
     }
 
+    .wedding-qr-intro {
+      animation: wedding-qr-fade 420ms ease-out 900ms backwards;
+    }
+
+    @keyframes wedding-qr-fade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
     @keyframes wedding-enter {
       from {
         opacity: 0.8;

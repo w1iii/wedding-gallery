@@ -2,6 +2,7 @@ import { wedding } from "@/config/wedding";
 import { readTableWall } from "@/lib/server/table-wall";
 import { parseTableNumber, SHOT_LIMIT, videoPreviewSrc } from "@/lib/wall";
 import { FallingFlowers } from "../../falling-flowers";
+import { TypedCopy } from "../../home-intro";
 import { WeddingHero } from "../../wedding-hero";
 import { ShotComposer } from "./shot-composer";
 
@@ -12,12 +13,15 @@ export async function TableWall({ rawTable, tableKey, animateLanding }: {
 }) {
   const table = typeof rawTable === "string" ? parseTableNumber(rawTable) : null;
   const wall = table !== null && typeof tableKey === "string" ? await readTableWall(table, tableKey) : null;
+  const welcome = (
+    <p className="text-[0.9375rem] leading-6 text-pretty"><TypedCopy start={650}>{wedding.welcome}</TypedCopy></p>
+  );
 
   if (table === null || !wall) {
     return (
       <WeddingHero animateBackdrop={animateLanding}>
-        <p className="text-[0.9375rem] leading-6 text-pretty">{wedding.welcome}</p>
-        <p className="w-full max-w-md rounded-2xl border border-line bg-ivory p-4 font-serif text-2xl leading-tight text-balance text-ink sm:p-6">
+        {welcome}
+        <p className="wedding-qr-intro w-full max-w-md rounded-2xl border border-line bg-ivory p-4 font-serif text-2xl leading-tight text-balance text-ink sm:p-6">
           Please scan the QR code on your table.
         </p>
         {animateLanding && <FallingFlowers />}
@@ -27,7 +31,7 @@ export async function TableWall({ rawTable, tableKey, animateLanding }: {
 
   return (
     <WeddingHero table={table}>
-      <p className="text-[0.9375rem] leading-6 text-pretty">{wedding.welcome}</p>
+      {welcome}
       <div className="flex w-full max-w-md flex-col gap-4 text-left text-ink">
         <section aria-labelledby="share-heading" className="wedding-enter wedding-enter-rise rounded-2xl border border-line bg-ivory p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
