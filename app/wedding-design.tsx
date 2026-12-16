@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
 import { wedding } from "@/config/wedding";
 
-export function WeddingBackdrop({ view = "banner" }: { view?: "banner" | "hero" | "live" }) {
+export function WeddingBackdrop({ view = "banner", animated = false }: { view?: "banner" | "hero" | "live"; animated?: boolean }) {
   return (
     <div aria-hidden="true" className="wedding-backdrop" data-view={view}>
-      <img alt="" className="h-full w-full object-cover" fetchPriority={view === "hero" ? "high" : undefined} src={wedding.coverImage} />
+      <picture>
+        {animated && (
+          <source media="(prefers-reduced-motion: no-preference)" srcSet="/swan-pond-motion.webp" type="image/webp" />
+        )}
+        <img alt="" className="h-full w-full object-cover" fetchPriority={view === "hero" ? "high" : undefined} src={wedding.coverImage} />
+      </picture>
     </div>
   );
 }

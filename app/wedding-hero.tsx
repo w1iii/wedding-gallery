@@ -3,7 +3,7 @@ import { wedding } from "@/config/wedding";
 import { HandwrittenNames, TypedCopy } from "./home-intro";
 import { WeddingBackdrop } from "./wedding-design";
 
-export function WeddingHero({ children, table }: { children: ReactNode; table?: number }) {
+export function WeddingHero({ children, table, animateBackdrop }: { children: ReactNode; table?: number; animateBackdrop?: boolean }) {
   const isTable = table !== undefined;
 
   return (
@@ -13,7 +13,7 @@ export function WeddingHero({ children, table }: { children: ReactNode; table?: 
           <WeddingBackdrop view="hero" />
         </div>
       ) : (
-        <WeddingBackdrop view="hero" />
+        <WeddingBackdrop view="hero" animated={animateBackdrop} />
       )}
       <header className="flex w-full flex-col items-center gap-2">
         <p className="wedding-label"><TypedCopy start={80}>Wedding photo wall</TypedCopy></p>

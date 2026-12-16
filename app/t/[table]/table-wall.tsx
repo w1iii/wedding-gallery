@@ -15,7 +15,7 @@ export async function TableWall({ rawTable, tableKey, animateLanding }: {
 
   if (table === null || !wall) {
     return (
-      <WeddingHero>
+      <WeddingHero animateBackdrop={animateLanding}>
         <p className="text-[0.9375rem] leading-6 text-pretty">{wedding.welcome}</p>
         <p className="w-full max-w-md rounded-2xl border border-line bg-ivory p-4 font-serif text-2xl leading-tight text-balance text-ink sm:p-6">
           Please scan the QR code on your table.
