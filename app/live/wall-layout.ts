@@ -7,7 +7,6 @@ export type Placement = {
   rotation: number;
   introX: number;
   introY: number;
-  centerIntro: { x: number; y: number; curveX: number; curveY: number };
   moved?: boolean;
 };
 
@@ -15,15 +14,18 @@ export type WallLayout = BoardSize & { placements: Map<string, Placement> };
 
 const EDGE = 8;
 const GAP = 10;
+const MIN_TILT = 4;
+const MAX_TILT = 12;
 export const MIN_CARD_WIDTH = 220;
 export const MAX_CARD_WIDTH = 340;
 
 export function cardStyle(id: string) {
   let hash = 2166136261;
   for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  const tilt = MIN_TILT + ((hash >>> 12) % ((MAX_TILT - MIN_TILT) * 100 + 1)) / 100;
   return {
     width: MIN_CARD_WIDTH + (hash >>> 0) % (MAX_CARD_WIDTH - MIN_CARD_WIDTH + 1),
-    rotation: (75 + (hash >>> 12) % 401) / 100,
+    rotation: (hash & 256) === 0 ? -tilt : tilt,
   };
 }
 
@@ -95,7 +97,7 @@ function slideFrom(board: BoardSize, bounds: Box) {
 function rotatedSize(frameWidth: number, rotation: number) {
   const frameHeight = Math.floor(frameWidth * 1.08);
   const radians = rotation * Math.PI / 180;
-  const sin = Math.sin(radians);
+  const sin = Math.abs(Math.sin(radians));
   const cos = Math.cos(radians);
   return {
     width: Math.ceil(frameWidth * cos + frameHeight * sin),
@@ -103,17 +105,24 @@ function rotatedSize(frameWidth: number, rotation: number) {
   };
 }
 
-function slideFromCenter(board: BoardSize, frame: Box, rotation: number) {
-  const dx = (board.width - frame.width) / 2 - frame.x;
-  const dy = (board.height - frame.height) / 2 - frame.y;
+export function centerCard(board: BoardSize, card: Placement) {
+  const { bounds, frame, rotation } = card;
+  const x = (board.width - bounds.width) / 2;
+  const y = (board.height - bounds.height) / 2;
+  const position = makePlacement(board, { ...bounds, x, y }, frame.width, rotation);
+  const direction = Math.sign(rotation);
+  // Use the full diagonal so the spinning frame starts clear of the edge.
+  const startX = direction * ((board.width + Math.hypot(frame.width, frame.height)) / 2 + EDGE);
   // Keyframes translate the figure inside a rotated card. Use its local axes.
   const radians = rotation * Math.PI / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
-  const x = dx * cos + dy * sin;
-  const y = dy * cos - dx * sin;
-  const bend = Math.min(0.24, 36 / (Math.hypot(x, y) || 1));
-  return { x, y, curveX: x * 0.48 - y * bend, curveY: y * 0.48 + x * bend };
+  const local = (dx: number, dy: number) => ({ x: dx * cos + dy * sin, y: dy * cos - dx * sin });
+  return {
+    position,
+    start: local(startX, 0),
+    curve: local(startX * 0.48, -direction * Math.min(36, board.height * 0.08)),
+  };
 }
 
 function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotation: number): Placement {
@@ -129,7 +138,6 @@ function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotati
     frame,
     rotation,
     ...slideFrom(board, bounds),
-    centerIntro: slideFromCenter(board, frame, rotation),
   };
 }
 
@@ -163,7 +171,8 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
   const sameBoard = previous?.width === width && previous.height === height;
   const placements = new Map<string, Placement>();
   const occupied: Box[] = [];
-  const maxWidth = Math.floor(Math.min(MAX_CARD_WIDTH, (width - EDGE * 2) / 1.1, (height - EDGE * 2) / 1.2));
+  const largestTilt = rotatedSize(1000, MAX_TILT);
+  const maxWidth = Math.floor(Math.min(MAX_CARD_WIDTH, (width - EDGE * 2) * 1000 / largestTilt.width, (height - EDGE * 2) * 1000 / largestTilt.height));
   const minWidth = Math.min(MIN_CARD_WIDTH, maxWidth);
   if (previous) {
     for (const id of ids) {

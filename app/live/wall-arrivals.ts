@@ -1,6 +1,6 @@
 import type { LiveShot } from "@/lib/wall";
 
-export type WallEntry = { shot: LiveShot; delay: number | null; layer: number; centerIntro?: boolean };
+export type WallEntry = { shot: LiveShot; delay: number | null; layer: number; centerIntro?: number };
 
 type WallFeed = {
   cards: WallEntry[];
@@ -20,7 +20,7 @@ export function topLayer(cards: WallEntry[]) {
   return cards.reduce((layer, card) => Math.max(layer, card.layer), 0);
 }
 
-export function mergeShots(feed: WallFeed, incoming: LiveShot[]): WallFeed {
+export function mergeShots(feed: WallFeed, incoming: LiveShot[], spotlight: boolean): WallFeed {
   const { cards, seen } = feed;
   const unseen = new Map(incoming.map((shot) => [shot.id, shot]));
   const kept: WallEntry[] = [];
@@ -52,7 +52,7 @@ export function mergeShots(feed: WallFeed, incoming: LiveShot[]): WallFeed {
       shot,
       delay: Math.min(index, 5) * 55,
       layer: highest + index + 1,
-      centerIntro: newPhoto && photoArrivals % 2 === 0,
+      centerIntro: spotlight && newPhoto && photoArrivals % 2 === 0 ? photoArrivals : undefined,
     };
   });
   return { cards: [...kept, ...arrivals], photoArrivals, seen: nextSeen };

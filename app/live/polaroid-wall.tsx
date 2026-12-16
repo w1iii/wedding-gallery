@@ -8,7 +8,7 @@ import { wedding } from "@/config/wedding";
 import type { LiveShot } from "@/lib/wall";
 import { WeddingBackdrop } from "../wedding-design";
 import { initialWallFeed, mergeShots, topLayer, type WallEntry } from "./wall-arrivals";
-import { cardStyle, moveCard, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
+import { cardStyle, centerCard, moveCard, placeCards, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
 import "swiper/css";
 import "swiper/css/a11y";
 import "swiper/css/effect-cards";
@@ -84,20 +84,28 @@ function WallVideo({ url }: { url: string }) {
   );
 }
 
-function WallCard({ entry, position, onMove, onRaise }: {
+type CenterPhase = "queued" | "entering" | "pinned";
+
+function WallCard({ entry, position, centerPhase, spin, onCenterEnd, onMove, onRaise }: {
   entry: WallEntry;
   position?: Placement;
+  centerPhase?: CenterPhase;
+  spin?: ReturnType<typeof centerCard>;
+  onCenterEnd: (order: number, ready: boolean) => void;
   onMove: (id: string, x: number, y: number) => void;
   onRaise: (id: string) => void;
 }) {
-  const { shot, delay, layer } = entry;
+  const { shot, delay, layer, centerIntro } = entry;
   const [photoState, setPhotoState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [dragging, setDragging] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   const grip = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
   const waitingForPhoto = delay !== null && shot.mediaType === "photo" && photoState === "loading";
   const frame = position?.frame;
-  const centerIntro = entry.centerIntro ? position?.centerIntro : undefined;
+  const canMove = Boolean(position && !centerPhase);
+  const hidden = waitingForPhoto || centerPhase === "queued" || (centerPhase === "entering" && photoState === "unavailable");
+  const intro = centerPhase === "entering" && !hidden ? "center" :
+    !centerPhase && !(position && centerIntro !== undefined) && delay !== null && !hidden && !introDone ? "edge" : undefined;
   const variant = cardStyle(shot.id);
   const style = {
     "--intro-delay": `${delay ?? 0}ms`,
@@ -112,16 +120,23 @@ function WallCard({ entry, position, onMove, onRaise }: {
       "--intro-x": `${position.introX}px`,
       "--intro-y": `${position.introY}px`,
     }),
-    ...(centerIntro && {
-      "--center-x": `${centerIntro.x}px`,
-      "--center-y": `${centerIntro.y}px`,
-      "--curve-x": `${centerIntro.curveX}px`,
-      "--curve-y": `${centerIntro.curveY}px`,
+    ...(spin && {
+      "--spin-x": `${spin.start.x}px`,
+      "--spin-y": `${spin.start.y}px`,
+      "--curve-x": `${spin.curve.x}px`,
+      "--curve-y": `${spin.curve.y}px`,
     }),
   } as CSSProperties;
 
+  useEffect(() => {
+    if (centerPhase === "entering" && centerIntro !== undefined && photoState === "unavailable") {
+      setIntroDone(true);
+      onCenterEnd(centerIntro, false);
+    }
+  }, [centerPhase, centerIntro, onCenterEnd, photoState]);
+
   function grab(event: PointerEvent<HTMLLIElement>) {
-    if (!position || event.button !== 0 || !event.isPrimary ||
+    if (!position || !canMove || event.button !== 0 || !event.isPrimary ||
         !(event.target instanceof Element) || !event.target.closest(".live-polaroid") ||
         event.target.closest(".live-polaroid-window")) return;
 
@@ -142,7 +157,7 @@ function WallCard({ entry, position, onMove, onRaise }: {
 
   function drag(event: PointerEvent<HTMLLIElement>) {
     const start = grip.current;
-    if (!position || !start || start.pointerId !== event.pointerId) return;
+    if (!canMove || !start || start.pointerId !== event.pointerId) return;
     onMove(shot.id, start.x + event.clientX - start.startX, start.y + event.clientY - start.startY);
   }
 
@@ -153,7 +168,7 @@ function WallCard({ entry, position, onMove, onRaise }: {
   }
 
   function moveByKey(event: KeyboardEvent<HTMLLIElement>) {
-    if (!position || event.target !== event.currentTarget) return;
+    if (!position || !canMove || event.target !== event.currentTarget) return;
     const step = event.shiftKey ? 32 : 12;
     let { x, y } = position.bounds;
     switch (event.key) {
@@ -171,14 +186,19 @@ function WallCard({ entry, position, onMove, onRaise }: {
 
   return (
     <li
-      aria-label={position ? `Polaroid from Table ${shot.table}. Use arrow keys to move.` : undefined}
-      className={`live-wall-card${waitingForPhoto ? " invisible" : ""}`}
-      data-dragging={position && dragging ? "" : undefined}
-      data-new={delay !== null && !waitingForPhoto && !introDone ? (centerIntro ? "center" : "edge") : undefined}
+      aria-label={canMove ? `Polaroid from Table ${shot.table}. Use arrow keys to move.` : undefined}
+      className={`live-wall-card${hidden ? " invisible" : ""}`}
+      data-center={centerPhase}
+      data-dragging={canMove && dragging ? "" : undefined}
+      data-new={intro}
       onAnimationEnd={(event) => {
-        if (event.animationName === "polaroid-arrive" || event.animationName === "polaroid-arrive-center") setIntroDone(true);
+        if (event.animationName === "polaroid-arrive") setIntroDone(true);
+        if (event.animationName === "polaroid-arrive-center" && centerIntro !== undefined) {
+          setIntroDone(true);
+          onCenterEnd(centerIntro, true);
+        }
       }}
-      onFocus={() => { if (position) onRaise(shot.id); }}
+      onFocus={() => { if (canMove) onRaise(shot.id); }}
       onKeyDown={moveByKey}
       onLostPointerCapture={release}
       onPointerCancel={release}
@@ -186,7 +206,7 @@ function WallCard({ entry, position, onMove, onRaise }: {
       onPointerMove={drag}
       onPointerUp={(event) => { drag(event); release(event); }}
       style={style}
-      tabIndex={position ? 0 : undefined}
+      tabIndex={canMove ? 0 : undefined}
     >
       <figure className="live-polaroid">
         <div className="live-polaroid-window">
@@ -277,7 +297,7 @@ function LiveShotStack({ shots }: { shots: LiveShot[] }) {
       >
         {shots.map((shot, index) => (
           <SwiperSlide aria-hidden={index !== active} className="live-mobile-slide" key={shot.id}>
-            <figure className="live-polaroid">
+            <figure className="live-polaroid" style={{ "--frame-angle": `${cardStyle(shot.id).rotation}deg` } as CSSProperties}>
               <div className="live-polaroid-window">
                 {shot.mediaType === "photo" ? (
                   <StackPhoto active={index === active} key={shot.url} shot={shot} />
@@ -310,10 +330,20 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   const [boardSize, setBoardSize] = useState<BoardSize | null>(null);
   const [layout, setLayout] = useState<WallLayout | null>(null);
   const [mobile, setMobile] = useState(false);
+  const [center, setCenter] = useState<{ pinned: number | undefined; presented: number }>({ pinned: undefined, presented: 0 });
   const screen = useRef<HTMLElement>(null);
   const board = useRef<HTMLUListElement>(null);
   const positioned = boardSize ? layout : null;
+  const nextCenter = positioned && cards.find(({ centerIntro, shot }) =>
+    centerIntro !== undefined && centerIntro > center.presented && positioned.placements.has(shot.id));
   const shots = useMemo(() => cards.map(({ shot }) => shot), [cards]);
+
+  const finishCenter = useCallback((order: number, ready: boolean) => {
+    setCenter((current) => order > current.presented ? {
+      pinned: ready ? order : current.pinned,
+      presented: order,
+    } : current);
+  }, []);
 
   const raise = useCallback((id: string) => {
     setFeed((current) => {
@@ -345,7 +375,8 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
         if (!response.ok) throw new Error("Live feed unavailable.");
         const { shots }: { shots: LiveShot[] } = await response.json();
         if (stopped) return;
-        setFeed((current) => mergeShots(current, shots));
+        const spotlight = window.matchMedia(PROJECTOR_QUERY).matches;
+        setFeed((current) => mergeShots(current, shots, spotlight));
         setOffline(false);
       } catch {
         if (!stopped) setOffline(true);
@@ -454,7 +485,13 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
       </header>
 
       {mobile && shots.length > 0 ? <LiveShotStack shots={shots} /> : (
-        <ul aria-label="Live shots" className="live-wall-board" data-positioned={positioned ? "" : undefined} ref={board}>
+        <ul
+          aria-label="Live shots"
+          className="live-wall-board"
+          data-positioned={positioned ? "" : undefined}
+          ref={board}
+          style={{ "--wall-top-layer": topLayer(cards) } as CSSProperties}
+        >
           {cards.length === 0 && (
             <li className="col-span-full pt-10 text-center">
               <div className="mx-auto max-w-sm rounded-xl border border-line bg-ivory p-5 text-ink">
@@ -463,15 +500,27 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
               </div>
             </li>
           )}
-          {cards.map((entry) => (
-            <WallCard
-              entry={entry}
-              key={entry.shot.id}
-              onMove={move}
-              onRaise={raise}
-              position={positioned?.placements.get(entry.shot.id)}
-            />
-          ))}
+          {cards.map((entry) => {
+            const position = positioned?.placements.get(entry.shot.id);
+            const order = entry.centerIntro;
+            const phase = boardSize && order !== undefined ?
+              entry === nextCenter ? "entering" : order === center.pinned ? "pinned" :
+                order > center.presented ? "queued" : undefined : undefined;
+            const spin = positioned && position && (phase === "entering" || phase === "pinned") ?
+              centerCard(positioned, position) : undefined;
+            return (
+              <WallCard
+                centerPhase={phase}
+                entry={entry}
+                key={entry.shot.id}
+                onCenterEnd={finishCenter}
+                onMove={move}
+                onRaise={raise}
+                position={spin?.position ?? position}
+                spin={spin}
+              />
+            );
+          })}
         </ul>
       )}
     </main>
