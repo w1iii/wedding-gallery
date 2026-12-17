@@ -1,7 +1,5 @@
-import {
-  authorizeShotRequest, isShotContentType, isShotSize, parseShotId, parseShotText,
-  ShotRequestError, shotEndpoint, shotJson,
-} from "@/lib/server/shot-requests";
+import { isShotContentType, isShotSize, parseConfirmInput, ShotRequestError } from "@/lib/shot-input";
+import { shotEndpoint, shotJson } from "@/lib/server/shot-requests";
 import { pendingCutoff, releasePending } from "@/lib/server/shot-storage";
 import { MAX_MEDIA_MB } from "@/lib/wall";
 
@@ -9,10 +7,7 @@ function expired() {
   return new ShotRequestError(410, "expired", "This upload expired. Please send it again.");
 }
 
-export const POST = shotEndpoint(async (request) => {
-  const { supabase, table, body } = await authorizeShotRequest(request);
-  const shotId = parseShotId(body.shotId);
-  const text = parseShotText(body);
+export const POST = shotEndpoint(parseConfirmInput, async ({ supabase, table }, { shotId, text }) => {
   const readShot = () => supabase.from("shots")
     .select("status, created_at, storage_path, media_type").eq("table_number", table).eq("id", shotId).maybeSingle();
 

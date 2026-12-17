@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { ShotRequestError, shotIdPattern } from "@/lib/shot-input";
 import { SHOT_LIMIT, type MediaType } from "@/lib/wall";
-import { ShotRequestError, shotIdPattern } from "./shot-requests";
 import type { createServerSupabase } from "./supabase";
 
 type Supabase = ReturnType<typeof createServerSupabase>;

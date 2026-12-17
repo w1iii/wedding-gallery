@@ -41,7 +41,7 @@ npm run dev -- --hostname "$MAC_IP"
 
 In another terminal, run `BASE_URL="http://$(ipconfig getifaddr en0):3000" npm run qr`, then scan a PNG. Preview and retake without using a slot. Send a shot and check that it appears and the shared count drops. Open `/gallery` and swipe through the table's shots.
 
-Against a test project and its running app, run `npm run test:reserve -- http://localhost:3000`. Use the LAN origin instead if you bound Next.js to the LAN IP. The script creates an isolated table, checks that a file one byte over 10 MB uses no slot and that exactly five of ten concurrent reserves at 10 MB succeed, then cleans up. It doesn't upload files.
+Run `npm run test:shot-input` to check request validation without Supabase. Against a test project and its running app, run `npm run test:reserve -- http://localhost:3000`. Use the LAN origin instead if you bound Next.js to the LAN IP. The script creates two isolated tables, checks that a file one byte over 10 MB uses no slot, that exactly five of ten concurrent reserves at 10 MB succeed, and that one table cannot confirm or release another table's shot. It cleans up afterward and doesn't upload files.
 
 For a projector, open `/live` and select **Fullscreen**. All visible shots stay on one Polaroid wall. Drag a card by its white border, or tab to it and use the arrow keys, to arrange the wall in that browser tab. New cards slide into empty space first, overlapping only when the wall is full. The wall scrolls on phones. Videos loop muted while visible. Send a shot from another device to check that it appears without a refresh.
 
