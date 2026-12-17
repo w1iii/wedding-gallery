@@ -14,7 +14,8 @@
     "seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
     "qr": "node --env-file-if-exists=.env.local scripts/qr.ts",
     "download": "node --env-file-if-exists=.env.local scripts/download.ts",
-    "test:reserve": "node --env-file-if-exists=.env.local scripts/test-reserve.ts"
+    "test:reserve": "node --env-file-if-exists=.env.local scripts/test-reserve.ts",
+    "test:live": "node --test scripts/test-live-wall.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

@@ -11,6 +11,8 @@ export type Placement = {
 };
 
 export type WallLayout = BoardSize & { placements: Map<string, Placement> };
+type MobilePlacement = Placement & { column: number; row: number };
+type MobileLayout = BoardSize & { placements: Map<string, MobilePlacement> };
 
 const EDGE = 8;
 const GAP = 10;
@@ -226,4 +228,59 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
     occupied.push(bounds);
   }
   return { width, height, placements };
+}
+
+const MOBILE_COLUMNS = 8;
+const MOBILE_CELL = 176;
+const MOBILE_STAGGER = 24;
+const MOBILE_EDGE = 12;
+
+export function placeMobileCards(ids: readonly string[], capacity: number | null, previous?: MobileLayout): MobileLayout {
+  const rows = Math.max(2, Math.ceil(Math.max(capacity ?? 80, ids.length) / MOBILE_COLUMNS));
+  const board = {
+    width: MOBILE_COLUMNS * MOBILE_CELL + MOBILE_STAGGER + MOBILE_EDGE * 2,
+    // Keep space already shown if tables were added after the page loaded.
+    height: Math.max(rows * MOBILE_CELL + MOBILE_EDGE * 2, previous?.height ?? 0),
+  };
+  const rowCount = (board.height - MOBILE_EDGE * 2) / MOBILE_CELL;
+  const placements = new Map<string, MobilePlacement>();
+  const occupied = new Set<number>();
+  const index = (column: number, row: number) => row * MOBILE_COLUMNS + column;
+
+  for (const id of ids) {
+    const saved = previous?.placements.get(id);
+    if (!saved) continue;
+    placements.set(id, saved);
+    occupied.add(index(saved.column, saved.row));
+  }
+
+  // Fill outward from the top left, so a new board shows shots in both directions early.
+  const slots = (function* () {
+    for (let diagonal = 0; diagonal < MOBILE_COLUMNS + rowCount - 1; diagonal++) {
+      for (let column = Math.min(diagonal, MOBILE_COLUMNS - 1); column >= Math.max(0, diagonal - rowCount + 1); column--) {
+        const row = diagonal - column;
+        if (!occupied.has(index(column, row))) yield { column, row };
+      }
+    }
+  })();
+
+  for (const id of ids) {
+    if (placements.has(id)) continue;
+    const slot = slots.next();
+    if (slot.done) break;
+    const { column, row } = slot.value;
+    const { rotation, width: preferred } = cardStyle(id);
+    const frameWidth = Math.round(64 + preferred * 0.2);
+    const size = rotatedSize(frameWidth, rotation);
+    // Jitter each card inside its cell so tilted corners never cover another shot.
+    const offset = (length: number, seed: number) => 3 + Math.round((MOBILE_CELL - length - 6) * seed);
+    const bounds = {
+      ...size,
+      x: MOBILE_EDGE + column * MOBILE_CELL + (row % 2) * MOBILE_STAGGER + offset(size.width, (preferred % 17) / 16),
+      y: MOBILE_EDGE + row * MOBILE_CELL + offset(size.height, (preferred % 13) / 12),
+    };
+    placements.set(id, { ...makePlacement(board, bounds, frameWidth, rotation), column, row });
+  }
+
+  return { ...board, placements };
 }

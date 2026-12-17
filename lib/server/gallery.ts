@@ -1,5 +1,5 @@
 import "server-only";
-import type { LiveShot, MediaType, VisibleShot } from "@/lib/wall";
+import { SHOT_LIMIT, type LiveShot, type MediaType, type VisibleShot } from "@/lib/wall";
 import { createServerSupabase } from "./supabase";
 
 type CoverRow = { storage_path: string; media_type: MediaType };
@@ -65,4 +65,11 @@ export async function readLiveShots(): Promise<LiveShot[]> {
     url: bucket.getPublicUrl(shot.storage_path).data.publicUrl,
     mediaType: shot.media_type,
   }));
+}
+
+export async function readLiveWallCapacity(): Promise<number> {
+  const { count, error } = await createServerSupabase().from("tables")
+    .select("number", { count: "exact", head: true });
+  if (error || count === null) throw new Error("Could not load the live wall capacity.");
+  return count * SHOT_LIMIT;
 }

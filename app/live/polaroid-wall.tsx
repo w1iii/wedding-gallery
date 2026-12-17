@@ -4,11 +4,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { wedding } from "@/config/wedding";
 import type { LiveShot } from "@/lib/wall";
 import { WeddingBackdrop } from "../wedding-design";
+import { MobileWall } from "./mobile-wall";
 import { initialWallFeed, mergeShots, topLayer, type WallEntry } from "./wall-arrivals";
-import { cardStyle, moveCard, placeCards, slotEntry, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
+import { cardStyle, moveCard, placeCards, placeMobileCards, slotEntry, type BoardSize, type Placement, type WallLayout } from "./wall-layout";
 import "./polaroid-wall.css";
 
 const PROJECTOR_QUERY = "(min-width: 768px) and (min-height: 500px)";
+const MOBILE_QUERY = "(width < 768px), (pointer: coarse) and (orientation: landscape) and (height < 600px)";
 const POLL_MS = 5_000;
 const controlClass = "inline-flex min-h-12 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-ink";
 const iconClass = "button-secondary size-11 min-h-11 shrink-0 bg-ivory p-0 shadow-md hover:bg-paper focus-visible:outline-ivory";
@@ -79,9 +81,10 @@ function WallVideo({ url }: { url: string }) {
 
 type SpinPhase = "queued" | "entering";
 
-function WallCard({ entry, position, spinPhase, spinOffset, onSpinEnd, onMove, onRaise }: {
+function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, onMove, onRaise }: {
   entry: WallEntry;
   position?: Placement;
+  mobile: boolean;
   spinPhase?: SpinPhase;
   spinOffset?: number;
   onSpinEnd: (order: number) => void;
@@ -95,15 +98,15 @@ function WallCard({ entry, position, spinPhase, spinOffset, onSpinEnd, onMove, o
   const grip = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
   const waitingForPhoto = delay !== null && shot.mediaType === "photo" && photoState === "loading";
   const frame = position?.frame;
-  const canMove = Boolean(position && !spinPhase);
+  const canMove = Boolean(position && !spinPhase && !mobile);
   const hidden = waitingForPhoto || spinPhase === "queued" || (spinPhase === "entering" && photoState === "unavailable");
   const spinning = spinPhase === "entering" && !hidden;
-  const edgeIntro = !spinPhase && !(position && spinOrder !== undefined) && delay !== null && !hidden && !introDone;
+  const edgeIntro = !spinPhase && (mobile || !(position && spinOrder !== undefined)) && delay !== null && !hidden && !introDone;
   const variant = cardStyle(shot.id);
   const style = {
     "--intro-delay": `${delay ?? 0}ms`,
     "--frame-layer": layer,
-    "--frame-angle": `${variant.rotation}deg`,
+    "--frame-angle": `${position?.rotation ?? variant.rotation}deg`,
     "--preferred-width": `${variant.width}px`,
     ...(position && frame && {
       "--frame-x": `${frame.x}px`,
@@ -221,7 +224,7 @@ function WallCard({ entry, position, spinPhase, spinOffset, onSpinEnd, onMove, o
   );
 }
 
-export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null }) {
+export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveShot[] | null; capacity: number | null }) {
   const [{ cards }, setFeed] = useState(() => initialWallFeed(initialShots ?? []));
   const [offline, setOffline] = useState(initialShots === null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -229,10 +232,12 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   const [fullscreenError, setFullscreenError] = useState(false);
   const [boardSize, setBoardSize] = useState<BoardSize | null>(null);
   const [layout, setLayout] = useState<WallLayout | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const [mobileLayout, setMobileLayout] = useState(() => placeMobileCards(initialShots?.map(({ id }) => id) ?? [], capacity));
   const [lastSpin, setLastSpin] = useState(0);
   const screen = useRef<HTMLElement>(null);
   const board = useRef<HTMLUListElement>(null);
-  const positioned = boardSize ? layout : null;
+  const positioned = !mobile && boardSize ? layout : null;
   const nextSpin = positioned && cards.find(({ spinOrder, shot }) =>
     spinOrder !== undefined && spinOrder > lastSpin && positioned.placements.has(shot.id));
 
@@ -270,7 +275,7 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
         if (!response.ok) throw new Error("Live feed unavailable.");
         const { shots }: { shots: LiveShot[] } = await response.json();
         if (stopped) return;
-        const spotlight = window.matchMedia(PROJECTOR_QUERY).matches;
+        const spotlight = window.matchMedia(PROJECTOR_QUERY).matches && !window.matchMedia(MOBILE_QUERY).matches;
         setFeed((current) => mergeShots(current, shots, spotlight));
         setOffline(false);
       } catch {
@@ -289,8 +294,19 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
   }, []);
 
   useLayoutEffect(() => {
+    const query = window.matchMedia(MOBILE_QUERY);
+    const sync = () => setMobile(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useLayoutEffect(() => {
     const element = board.current;
-    if (!element) return;
+    if (!element || mobile) {
+      setBoardSize(null);
+      return;
+    }
     const projector = window.matchMedia(PROJECTOR_QUERY);
     const measure = () => {
       const next = projector.matches ? { width: element.clientWidth, height: element.clientHeight } : null;
@@ -304,11 +320,13 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
       observer.disconnect();
       projector.removeEventListener("change", measure);
     };
-  }, []);
+  }, [mobile]);
 
   useLayoutEffect(() => {
-    if (boardSize) setLayout((current) => placeCards(cards.map(({ shot }) => shot.id), boardSize, current));
-  }, [boardSize, cards]);
+    const ids = cards.map(({ shot }) => shot.id);
+    if (mobile) setMobileLayout((current) => placeMobileCards(ids, capacity, current));
+    else if (boardSize) setLayout((current) => placeCards(ids, boardSize, current));
+  }, [boardSize, capacity, cards, mobile]);
 
   useEffect(() => {
     setSupportsFullscreen(Boolean(document.fullscreenEnabled));
@@ -329,15 +347,53 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
     }
   }
 
+  const boardContent = (
+    <ul
+      aria-label="Live shots"
+      className="live-wall-board"
+      data-positioned={positioned ? "" : undefined}
+      ref={mobile ? undefined : board}
+      style={{ "--wall-top-layer": topLayer(cards) } as CSSProperties}
+    >
+      {cards.length === 0 && (
+        <li className="col-span-full pt-10 text-center">
+          <div className="mx-auto max-w-sm rounded-xl border border-line bg-ivory p-5 text-ink">
+            <p className="font-serif text-2xl">{offline ? "Checking for shots…" : "Waiting for the first shot"}</p>
+            <p className="mt-2 text-sm text-muted">New photos and videos appear here as guests send them.</p>
+          </div>
+        </li>
+      )}
+      {cards.map((entry) => {
+        const position = (mobile ? mobileLayout : positioned)?.placements.get(entry.shot.id);
+        const phase = positioned && entry.spinOrder !== undefined && entry.spinOrder > lastSpin ?
+          entry === nextSpin ? "entering" : "queued" : undefined;
+        const spinOffset = positioned && position && phase === "entering" ? slotEntry(positioned, position) : undefined;
+        return (
+          <WallCard
+            entry={entry}
+            key={entry.shot.id}
+            mobile={mobile}
+            onMove={move}
+            onRaise={raise}
+            onSpinEnd={finishSpin}
+            position={position}
+            spinOffset={spinOffset}
+            spinPhase={phase}
+          />
+        );
+      })}
+    </ul>
+  );
+
   return (
-    <main className="live-wall relative isolate flex min-h-dvh w-full flex-col gap-2 px-3 py-2 text-ivory sm:px-5" ref={screen}>
+    <main className="live-wall relative isolate flex min-h-dvh w-full flex-col gap-2 px-3 py-2 text-ivory sm:px-5" data-mobile={mobile ? "" : undefined} ref={screen}>
       <WeddingBackdrop view="live" />
       <p className="sr-only" role="status">
         {offline ? "Reconnecting to the photo wall…" : fullscreenError ? "Fullscreen isn’t available in this browser." : ""}
       </p>
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-3 pt-2 pb-1">
+      <header className="live-wall-header mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-3 pt-2 pb-1">
         <div className="wedding-enter min-w-0">
-          <p className="font-display text-3xl leading-tight md:text-5xl">{wedding.coupleNames}</p>
+          <p className="live-wall-title font-display text-3xl leading-tight md:text-5xl">{wedding.coupleNames}</p>
           <div className="wedding-label mt-1 flex flex-wrap items-baseline gap-x-2">
             <h1>Live photo wall</h1>
             <time className="inline-flex items-baseline gap-2" dateTime={wedding.date}>
@@ -368,40 +424,7 @@ export function PolaroidWall({ initialShots }: { initialShots: LiveShot[] | null
         </nav>
       </header>
 
-      <ul
-        aria-label="Live shots"
-        className="live-wall-board"
-        data-positioned={positioned ? "" : undefined}
-        ref={board}
-        style={{ "--wall-top-layer": topLayer(cards) } as CSSProperties}
-      >
-        {cards.length === 0 && (
-          <li className="col-span-full pt-10 text-center">
-            <div className="mx-auto max-w-sm rounded-xl border border-line bg-ivory p-5 text-ink">
-              <p className="font-serif text-2xl">{offline ? "Checking for shots…" : "Waiting for the first shot"}</p>
-              <p className="mt-2 text-sm text-muted">New photos and videos appear here as guests send them.</p>
-            </div>
-          </li>
-        )}
-        {cards.map((entry) => {
-          const position = positioned?.placements.get(entry.shot.id);
-          const phase = boardSize && entry.spinOrder !== undefined && entry.spinOrder > lastSpin ?
-            entry === nextSpin ? "entering" : "queued" : undefined;
-          const spinOffset = positioned && position && phase === "entering" ? slotEntry(positioned, position) : undefined;
-          return (
-            <WallCard
-              entry={entry}
-              key={entry.shot.id}
-              onMove={move}
-              onRaise={raise}
-              onSpinEnd={finishSpin}
-              position={position}
-              spinOffset={spinOffset}
-              spinPhase={phase}
-            />
-          );
-        })}
-      </ul>
+      {mobile && cards.length > 0 ? <MobileWall board={mobileLayout}>{boardContent}</MobileWall> : boardContent}
     </main>
   );
 }
