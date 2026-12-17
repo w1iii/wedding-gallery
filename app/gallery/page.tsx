@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { wedding } from "@/config/wedding";
 import { readGallery } from "@/lib/server/gallery";
@@ -10,10 +11,13 @@ export default async function GalleryPage() {
   return (
     <main>
       <WeddingBanner>
-        <a className="inline-flex min-h-12 items-center gap-2 rounded font-display text-3xl hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivory md:text-5xl" href="/">
-          <BackArrow />
-          {wedding.coupleNames}
-        </a>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <a className="inline-flex min-h-12 items-center gap-2 rounded font-display text-3xl hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivory md:text-5xl" href="/">
+            <BackArrow />
+            {wedding.coupleNames}
+          </a>
+          <Link className="button-secondary ml-auto focus-visible:outline-ivory" href="/live">View live photo wall</Link>
+        </div>
         <h1 className="mt-3 font-serif text-4xl leading-tight font-medium">Wedding gallery</h1>
         <p className="mt-1 text-[0.9375rem] leading-6">Pick a table to see its shots.</p>
       </WeddingBanner>

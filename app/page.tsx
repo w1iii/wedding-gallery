@@ -8,7 +8,12 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       rawTable={table}
       tableKey={k}
       animateLanding
-      navigation={<Link className="button-secondary" href="/live">View live photo wall</Link>}
+      navigation={
+        <nav aria-label="Wedding photos" className="flex flex-wrap justify-center gap-3">
+          <Link className="button-secondary" href="/live">View live photo wall</Link>
+          <Link className="button-secondary" href="/gallery">View gallery</Link>
+        </nav>
+      }
     />
   );
 }

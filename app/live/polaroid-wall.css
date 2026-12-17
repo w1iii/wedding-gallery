@@ -19,7 +19,7 @@
 
 .live-wall-card {
   justify-self: center;
-  width: min(100%, var(--phone-width));
+  width: min(100%, var(--preferred-width));
   transform: rotate(var(--frame-angle));
 }
 
@@ -44,25 +44,6 @@
   background: #f5f5f4;
 }
 
-.live-mobile-stack {
-  width: min(100% - 2rem, clamp(14rem, 100dvh - 11rem, 28rem));
-  margin: 0 auto;
-  padding: 1rem 0;
-}
-
-.live-mobile-stack .swiper {
-  overflow: visible;
-}
-
-.live-mobile-stack .live-mobile-slide {
-  height: auto;
-  overflow: visible;
-}
-
-.live-mobile-slide .live-polaroid {
-  transform: rotate(var(--frame-angle)) scale(0.9);
-}
-
 .live-wall-card[data-new] .live-polaroid {
   animation: polaroid-arrive 440ms cubic-bezier(0.22, 0.68, 0.32, 1) var(--intro-delay, 0ms) both;
 }
@@ -80,6 +61,50 @@
   to {
     transform: translateX(0) rotate(var(--frame-angle));
   }
+}
+
+@media (width < 768px), (height < 500px) and (pointer: coarse) {
+  .live-wall-board {
+    width: min(100%, 36rem);
+    margin-inline: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(0.875rem, 4vw, 1.75rem);
+    padding: 1rem clamp(0.75rem, 4vw, 1.5rem) 1.75rem;
+  }
+
+  .live-wall-card {
+    width: 100%;
+    transform: rotate(calc(var(--frame-angle) * 0.6));
+  }
+
+  /* Alternate the lower card in each row, leaving room for rotated corners. */
+  .live-wall-card:nth-child(4n + 2),
+  .live-wall-card:nth-child(4n + 3) {
+    width: 92%;
+    margin-top: clamp(0.75rem, 4vw, 1.5rem);
+  }
+
+  .live-polaroid {
+    display: block;
+    height: auto;
+    padding: clamp(0.375rem, 5%, 0.75rem);
+    padding-bottom: clamp(1rem, 14%, 1.75rem);
+  }
+
+  .live-wall-card[data-new] .live-polaroid {
+    animation-name: polaroid-settle;
+  }
+}
+
+@media (height < 500px) and (pointer: coarse) {
+  .live-wall-board {
+    max-width: 29rem;
+  }
+}
+
+@keyframes polaroid-settle {
+  from { transform: translateY(6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
 @media (min-width: 768px) and (min-height: 500px) {
