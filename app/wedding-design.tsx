@@ -6,7 +6,7 @@ export function WeddingBackdrop({ view = "banner", animated = false }: { view?: 
     <div aria-hidden="true" className="wedding-backdrop" data-view={view}>
       <picture>
         {animated && (
-          <source media="(prefers-reduced-motion: no-preference)" srcSet="/swan-pond-motion.webp" type="image/webp" />
+          <source media="(prefers-reduced-motion: no-preference)" srcSet={wedding.coverMotionImage} type="image/webp" />
         )}
         <img alt="" className="h-full w-full object-cover" fetchPriority={view === "hero" ? "high" : undefined} src={wedding.coverImage} />
       </picture>
