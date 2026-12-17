@@ -7,12 +7,14 @@ export type Placement = {
   rotation: number;
   introX: number;
   introY: number;
+  captionHeight: number;
   moved?: boolean;
 };
 
 export type WallLayout = BoardSize & { placements: Map<string, Placement> };
-type MobilePlacement = Placement & { column: number; row: number };
-type MobileLayout = BoardSize & { placements: Map<string, MobilePlacement> };
+type MobilePlacement = Placement & { column: number; row: number; stack: number | null };
+type MobileLayout = BoardSize & { placements: Map<string, MobilePlacement>; rowHeights: number[] };
+type CaptionHeights = ReadonlyMap<string, number>;
 
 const EDGE = 8;
 const GAP = 10;
@@ -96,8 +98,8 @@ function slideFrom(board: BoardSize, bounds: Box) {
   return { introX: 0, introY: board.height - bounds.y };
 }
 
-function rotatedSize(frameWidth: number, rotation: number) {
-  const frameHeight = Math.floor(frameWidth * 1.08);
+function rotatedSize(frameWidth: number, rotation: number, captionHeight = 0) {
+  const frameHeight = Math.floor(frameWidth * 1.08) + captionHeight;
   const radians = rotation * Math.PI / 180;
   const sin = Math.abs(Math.sin(radians));
   const cos = Math.cos(radians);
@@ -116,8 +118,8 @@ export function slotEntry(board: BoardSize, card: Placement) {
   return (slotX <= board.width / 2 ? -beyond : board.width + beyond) - slotX;
 }
 
-function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotation: number): Placement {
-  const frameHeight = Math.floor(frameWidth * 1.08);
+function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotation: number, captionHeight: number): Placement {
+  const frameHeight = Math.floor(frameWidth * 1.08) + captionHeight;
   const frame = {
     x: bounds.x + (bounds.width - frameWidth) / 2,
     y: bounds.y + (bounds.height - frameHeight) / 2,
@@ -128,6 +130,7 @@ function makePlacement(board: BoardSize, bounds: Box, frameWidth: number, rotati
     bounds,
     frame,
     rotation,
+    captionHeight,
     ...slideFrom(board, bounds),
   };
 }
@@ -151,11 +154,11 @@ export function moveCard(layout: WallLayout, id: string, x: number, y: number): 
   if (bounds.x === current.bounds.x && bounds.y === current.bounds.y) return layout;
 
   const placements = new Map(layout.placements);
-  placements.set(id, { ...makePlacement(layout, bounds, current.frame.width, current.rotation), moved: true });
+  placements.set(id, { ...makePlacement(layout, bounds, current.frame.width, current.rotation, current.captionHeight), moved: true });
   return { ...layout, placements };
 }
 
-export function placeCards(ids: readonly string[], board: BoardSize, previous: WallLayout | null): WallLayout | null {
+export function placeCards(ids: readonly string[], board: BoardSize, previous: WallLayout | null, captions?: CaptionHeights): WallLayout | null {
   const { width, height } = board;
   if (width < 64 || height < 64) return null;
 
@@ -163,25 +166,30 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
   const placements = new Map<string, Placement>();
   const occupied: Box[] = [];
   const largestTilt = rotatedSize(1000, MAX_TILT);
-  const maxWidth = Math.floor(Math.min(MAX_CARD_WIDTH, (width - EDGE * 2) * 1000 / largestTilt.width, (height - EDGE * 2) * 1000 / largestTilt.height));
-  const minWidth = Math.min(MIN_CARD_WIDTH, maxWidth);
+  function widthLimit(captionHeight: number) {
+    const caption = rotatedSize(0, MAX_TILT, captionHeight);
+    return Math.max(1, Math.floor(Math.min(MAX_CARD_WIDTH,
+      (width - EDGE * 2 - caption.width) * 1000 / largestTilt.width,
+      (height - EDGE * 2 - caption.height) * 1000 / largestTilt.height)));
+  }
   if (previous) {
     for (const id of ids) {
       const saved = previous.placements.get(id);
       if (!saved || (!sameBoard && !saved.moved)) continue;
+      const captionHeight = captions?.get(id) ?? 0;
       let position = saved;
-      if (!sameBoard) {
+      if (!sameBoard || captionHeight !== saved.captionHeight) {
         // Preserve a manually placed card's relative position when entering fullscreen or resizing.
-        const frameWidth = Math.min(saved.frame.width, maxWidth);
-        const size = rotatedSize(frameWidth, saved.rotation);
+        const frameWidth = Math.min(saved.frame.width, widthLimit(captionHeight));
+        const size = rotatedSize(frameWidth, saved.rotation, captionHeight);
         const relativeX = (saved.bounds.x - EDGE) / (travel(previous.width, saved.bounds.width) || 1);
         const relativeY = (saved.bounds.y - EDGE) / (travel(previous.height, saved.bounds.height) || 1);
         const bounds = {
           ...size,
-          x: withinBoard(EDGE + relativeX * travel(width, size.width), width, size.width),
-          y: withinBoard(EDGE + relativeY * travel(height, size.height), height, size.height),
+          x: withinBoard(sameBoard ? saved.bounds.x : EDGE + relativeX * travel(width, size.width), width, size.width),
+          y: withinBoard(sameBoard ? saved.bounds.y : EDGE + relativeY * travel(height, size.height), height, size.height),
         };
-        position = { ...makePlacement(board, bounds, frameWidth, saved.rotation), moved: true };
+        position = { ...makePlacement(board, bounds, frameWidth, saved.rotation, captionHeight), moved: saved.moved };
       }
       placements.set(id, position);
       occupied.push(position.bounds);
@@ -190,10 +198,13 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
 
   for (const id of ids) {
     if (placements.has(id)) continue;
+    const captionHeight = captions?.get(id) ?? 0;
+    const maxWidth = widthLimit(captionHeight);
+    const minWidth = Math.min(MIN_CARD_WIDTH, maxWidth);
     const { rotation, width: preferredWidth } = cardStyle(id);
     const desired = Math.min(preferredWidth, maxWidth);
     function freeSpot(w: number) {
-      const size = rotatedSize(w, rotation);
+      const size = rotatedSize(w, rotation, captionHeight);
       return findSpace(board, size, occupied, GAP) ?? findSpace(board, size, occupied, 0);
     }
 
@@ -222,65 +233,82 @@ export function placeCards(ids: readonly string[], board: BoardSize, previous: W
     }
     if (!bounds) {
       frameWidth = Math.round((minWidth + desired) / 2);
-      bounds = leastOverlap(board, rotatedSize(frameWidth, rotation), occupied);
+      bounds = leastOverlap(board, rotatedSize(frameWidth, rotation, captionHeight), occupied);
     }
-    placements.set(id, makePlacement(board, bounds, frameWidth, rotation));
+    placements.set(id, makePlacement(board, bounds, frameWidth, rotation, captionHeight));
     occupied.push(bounds);
   }
   return { width, height, placements };
 }
 
 const MOBILE_COLUMNS = 8;
-const MOBILE_CELL = 176;
-const MOBILE_STAGGER = 24;
+const MOBILE_CELL_WIDTH = 168;
+const MOBILE_CELL_HEIGHT = 174;
+const MOBILE_STAGGER = 14;
 const MOBILE_EDGE = 12;
 
-export function placeMobileCards(ids: readonly string[], capacity: number | null, previous?: MobileLayout): MobileLayout {
-  const rows = Math.max(2, Math.ceil(Math.max(capacity ?? 80, ids.length) / MOBILE_COLUMNS));
-  const board = {
-    width: MOBILE_COLUMNS * MOBILE_CELL + MOBILE_STAGGER + MOBILE_EDGE * 2,
-    // Keep space already shown if tables were added after the page loaded.
-    height: Math.max(rows * MOBILE_CELL + MOBILE_EDGE * 2, previous?.height ?? 0),
-  };
-  const rowCount = (board.height - MOBILE_EDGE * 2) / MOBILE_CELL;
-  const placements = new Map<string, MobilePlacement>();
+export function placeMobileCards(ids: readonly string[], capacity: number | null, previous?: MobileLayout, captions?: CaptionHeights): MobileLayout {
+  const rows = Math.max(2, previous?.rowHeights.length ?? 0, Math.ceil(Math.max(capacity ?? 80, ids.length) / MOBILE_COLUMNS));
+  const rowHeights = Array.from({ length: rows }, (_, row) => previous?.rowHeights[row] ?? MOBILE_CELL_HEIGHT);
   const occupied = new Set<number>();
   const index = (column: number, row: number) => row * MOBILE_COLUMNS + column;
 
   for (const id of ids) {
     const saved = previous?.placements.get(id);
     if (!saved) continue;
-    placements.set(id, saved);
     occupied.add(index(saved.column, saved.row));
   }
 
   // Fill outward from the top left, so a new board shows shots in both directions early.
   const slots = (function* () {
-    for (let diagonal = 0; diagonal < MOBILE_COLUMNS + rowCount - 1; diagonal++) {
-      for (let column = Math.min(diagonal, MOBILE_COLUMNS - 1); column >= Math.max(0, diagonal - rowCount + 1); column--) {
+    for (let diagonal = 0; diagonal < MOBILE_COLUMNS + rows - 1; diagonal++) {
+      for (let column = Math.min(diagonal, MOBILE_COLUMNS - 1); column >= Math.max(0, diagonal - rows + 1); column--) {
         const row = diagonal - column;
         if (!occupied.has(index(column, row))) yield { column, row };
       }
     }
   })();
 
-  for (const id of ids) {
-    if (placements.has(id)) continue;
-    const slot = slots.next();
-    if (slot.done) break;
-    const { column, row } = slot.value;
-    const { rotation, width: preferred } = cardStyle(id);
-    const frameWidth = Math.round(64 + preferred * 0.2);
-    const size = rotatedSize(frameWidth, rotation);
-    // Jitter each card inside its cell so tilted corners never cover another shot.
-    const offset = (length: number, seed: number) => 3 + Math.round((MOBILE_CELL - length - 6) * seed);
+  const cards = ids.flatMap((id) => {
+    const saved = previous?.placements.get(id);
+    const slot = saved ?? slots.next().value;
+    if (!slot) return [];
+    const { column, row } = slot;
+    const captionHeight = captions?.get(id) ?? 0;
+    const pair = Math.floor(column / 2);
+    const stack = (pair + row) % 3 === 0 ? index(pair * 2, row) : null;
+    const variant = cardStyle(id);
+    // Long captions can extend downward without tilting into the adjacent column.
+    const rotation = variant.rotation * (captionHeight > 44 ? 44 / captionHeight : 1);
+    const preferred = variant.width;
+    const frameWidth = Math.round(108 + preferred * 0.065);
+    const size = rotatedSize(frameWidth, rotation, captionHeight);
+    rowHeights[row] = Math.max(rowHeights[row], size.height);
+    return [{ id, saved, column, row, stack, rotation, preferred, frameWidth, captionHeight, size }];
+  });
+
+  let y = MOBILE_EDGE;
+  const rowStarts = rowHeights.map((height) => {
+    const start = y;
+    y += height;
+    return start;
+  });
+  const board = { width: MOBILE_COLUMNS * MOBILE_CELL_WIDTH + MOBILE_STAGGER + MOBILE_EDGE * 2, height: y + MOBILE_EDGE };
+  const placements = new Map<string, MobilePlacement>();
+  const offset = (cell: number, length: number, seed: number) => {
+    const spare = cell - length;
+    return Math.round(spare / 2 + Math.max(0, spare) * (seed - 0.5) * 0.35);
+  };
+  for (const { id, saved, column, row, stack, rotation, preferred, frameWidth, captionHeight, size } of cards) {
     const bounds = {
       ...size,
-      x: MOBILE_EDGE + column * MOBILE_CELL + (row % 2) * MOBILE_STAGGER + offset(size.width, (preferred % 17) / 16),
-      y: MOBILE_EDGE + row * MOBILE_CELL + offset(size.height, (preferred % 13) / 12),
+      x: MOBILE_EDGE + column * MOBILE_CELL_WIDTH + (row % 2) * MOBILE_STAGGER + offset(MOBILE_CELL_WIDTH, size.width, (preferred % 17) / 16)
+        + (stack === null ? 0 : column % 2 === 0 ? 30 : -30),
+      y: rowStarts[row] + offset(Math.max(MOBILE_CELL_HEIGHT, size.height), size.height, (preferred % 13) / 12),
     };
-    placements.set(id, { ...makePlacement(board, bounds, frameWidth, rotation), column, row });
+    const unchanged = saved && saved.captionHeight === captionHeight && saved.bounds.x === bounds.x && saved.bounds.y === bounds.y;
+    placements.set(id, unchanged ? saved : { ...makePlacement(board, bounds, frameWidth, rotation, captionHeight), column, row, stack });
   }
 
-  return { ...board, placements };
+  return { ...board, placements, rowHeights };
 }

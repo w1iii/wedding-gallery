@@ -81,20 +81,24 @@ function WallVideo({ url }: { url: string }) {
 
 type SpinPhase = "queued" | "entering";
 
-function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, onMove, onRaise }: {
+function WallCard({ entry, position, mobile, stacked, spinPhase, spinOffset, onSpinEnd, onMove, onRaise, onCaptionSize }: {
   entry: WallEntry;
   position?: Placement;
   mobile: boolean;
+  stacked: boolean;
   spinPhase?: SpinPhase;
   spinOffset?: number;
   onSpinEnd: (order: number) => void;
   onMove: (id: string, x: number, y: number) => void;
   onRaise: (id: string) => void;
+  onCaptionSize: (id: string, message: string, height: number) => void;
 }) {
   const { shot, delay, layer, spinOrder } = entry;
+  const message = shot.message?.trim();
   const [photoState, setPhotoState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [dragging, setDragging] = useState(false);
   const [introDone, setIntroDone] = useState(false);
+  const caption = useRef<HTMLElement>(null);
   const grip = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null);
   const waitingForPhoto = delay !== null && shot.mediaType === "photo" && photoState === "loading";
   const frame = position?.frame;
@@ -106,6 +110,7 @@ function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, o
   const style = {
     "--intro-delay": `${delay ?? 0}ms`,
     "--frame-layer": layer,
+    "--frame-priority": entry.raised ? 2 : message ? 1 : 0,
     "--frame-angle": `${position?.rotation ?? variant.rotation}deg`,
     "--preferred-width": `${variant.width}px`,
     ...(position && frame && {
@@ -121,6 +126,16 @@ function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, o
     }),
   } as CSSProperties;
 
+  useLayoutEffect(() => {
+    const element = caption.current;
+    if (!element || !message) return;
+    const measure = () => onCaptionSize(shot.id, message, element.offsetHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, [message, onCaptionSize, shot.id]);
+
   useEffect(() => {
     if (spinPhase === "entering" && spinOrder !== undefined && photoState === "unavailable") {
       setIntroDone(true);
@@ -131,7 +146,7 @@ function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, o
   function grab(event: PointerEvent<HTMLLIElement>) {
     if (!position || !canMove || event.button !== 0 || !event.isPrimary ||
         !(event.target instanceof Element) || !event.target.closest(".live-polaroid") ||
-        event.target.closest(".live-polaroid-window")) return;
+        event.target.closest(".live-polaroid-window, button")) return;
 
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
@@ -161,6 +176,11 @@ function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, o
   }
 
   function moveByKey(event: KeyboardEvent<HTMLLIElement>) {
+    if (stacked && event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      onRaise(shot.id);
+      return;
+    }
     if (!position || !canMove || event.target !== event.currentTarget) return;
     const step = event.shiftKey ? 32 : 12;
     let { x, y } = position.bounds;
@@ -179,10 +199,12 @@ function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, o
 
   return (
     <li
-      aria-label={canMove ? `Polaroid from Table ${shot.table}. Use arrow keys to move.` : undefined}
+      aria-label={canMove ? `Polaroid from Table ${shot.table}. Use arrow keys to move.` :
+        stacked ? `Stacked Polaroid from Table ${shot.table}. Press Enter to bring forward.` : undefined}
       className={`live-wall-card${hidden ? " invisible" : ""}`}
       data-dragging={canMove && dragging ? "" : undefined}
       data-new={edgeIntro ? "" : undefined}
+      data-raise-shot={stacked ? shot.id : undefined}
       data-spinning={spinning ? "" : undefined}
       onAnimationEnd={(event) => {
         if (event.animationName === "polaroid-arrive" || event.animationName === "polaroid-settle") setIntroDone(true);
@@ -199,7 +221,7 @@ function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, o
       onPointerMove={drag}
       onPointerUp={(event) => { drag(event); release(event); }}
       style={style}
-      tabIndex={canMove ? 0 : undefined}
+      tabIndex={canMove || stacked ? 0 : undefined}
     >
       <figure className="live-polaroid">
         <div className="live-polaroid-window">
@@ -219,6 +241,7 @@ function WallCard({ entry, position, mobile, spinPhase, spinOffset, onSpinEnd, o
             />
           )}
         </div>
+        {message && <figcaption className="live-polaroid-caption" ref={caption}>{message}</figcaption>}
       </figure>
     </li>
   );
@@ -233,6 +256,7 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
   const [boardSize, setBoardSize] = useState<BoardSize | null>(null);
   const [layout, setLayout] = useState<WallLayout | null>(null);
   const [mobile, setMobile] = useState(false);
+  const [captionSizes, setCaptionSizes] = useState<ReadonlyMap<string, { message: string; height: number }>>(() => new Map());
   const [mobileLayout, setMobileLayout] = useState(() => placeMobileCards(initialShots?.map(({ id }) => id) ?? [], capacity));
   const [lastSpin, setLastSpin] = useState(0);
   const screen = useRef<HTMLElement>(null);
@@ -249,16 +273,25 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
     setFeed((current) => {
       const highest = topLayer(current.cards);
       const selected = current.cards.find((card) => card.shot.id === id);
-      if (!selected || selected.layer === highest) return current;
+      if (!selected || (selected.raised && selected.layer === highest)) return current;
       return {
         ...current,
-        cards: current.cards.map((card) => card === selected ? { ...card, layer: highest + 1 } : card),
+        cards: current.cards.map((card) => card === selected ? { ...card, layer: highest + 1, raised: true } : card),
       };
     });
   }, []);
 
   const move = useCallback((id: string, x: number, y: number) => {
     setLayout((current) => current ? moveCard(current, id, x, y) : null);
+  }, []);
+
+  const updateCaptionSize = useCallback((id: string, message: string, height: number) => {
+    if (!height) return;
+    setCaptionSizes((current) => {
+      const saved = current.get(id);
+      if (saved?.message === message && saved.height === height) return current;
+      return new Map(current).set(id, { message, height });
+    });
   }, []);
 
   useEffect(() => {
@@ -323,10 +356,16 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
   }, [mobile]);
 
   useLayoutEffect(() => {
-    const ids = cards.map(({ shot }) => shot.id);
-    if (mobile) setMobileLayout((current) => placeMobileCards(ids, capacity, current));
-    else if (boardSize) setLayout((current) => placeCards(ids, boardSize, current));
-  }, [boardSize, capacity, cards, mobile]);
+    const ids: string[] = [];
+    const captions = new Map<string, number>();
+    for (const { shot } of cards) {
+      ids.push(shot.id);
+      const saved = captionSizes.get(shot.id);
+      if (saved && saved.message === shot.message?.trim()) captions.set(shot.id, saved.height);
+    }
+    if (mobile) setMobileLayout((current) => placeMobileCards(ids, capacity, current, captions));
+    else if (boardSize) setLayout((current) => placeCards(ids, boardSize, current, captions));
+  }, [boardSize, capacity, captionSizes, cards, mobile]);
 
   useEffect(() => {
     setSupportsFullscreen(Boolean(document.fullscreenEnabled));
@@ -347,6 +386,12 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
     }
   }
 
+  const stackCounts = new Map<number, number>();
+  if (mobile) {
+    for (const { stack } of mobileLayout.placements.values()) {
+      if (stack !== null) stackCounts.set(stack, (stackCounts.get(stack) ?? 0) + 1);
+    }
+  }
   const boardContent = (
     <ul
       aria-label="Live shots"
@@ -364,7 +409,9 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
         </li>
       )}
       {cards.map((entry) => {
-        const position = (mobile ? mobileLayout : positioned)?.placements.get(entry.shot.id);
+        const mobilePosition = mobile ? mobileLayout.placements.get(entry.shot.id) : undefined;
+        const position = mobilePosition ?? positioned?.placements.get(entry.shot.id);
+        const stack = mobilePosition?.stack ?? null;
         const phase = positioned && entry.spinOrder !== undefined && entry.spinOrder > lastSpin ?
           entry === nextSpin ? "entering" : "queued" : undefined;
         const spinOffset = positioned && position && phase === "entering" ? slotEntry(positioned, position) : undefined;
@@ -375,10 +422,12 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
             mobile={mobile}
             onMove={move}
             onRaise={raise}
+            onCaptionSize={updateCaptionSize}
             onSpinEnd={finishSpin}
             position={position}
             spinOffset={spinOffset}
             spinPhase={phase}
+            stacked={stack !== null && stackCounts.get(stack) === 2}
           />
         );
       })}
@@ -386,7 +435,11 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
   );
 
   return (
-    <main className="live-wall relative isolate flex min-h-dvh w-full flex-col gap-2 px-3 py-2 text-ivory sm:px-5" data-mobile={mobile ? "" : undefined} ref={screen}>
+    <main
+      className="live-wall relative isolate flex min-h-dvh w-full flex-col gap-2 px-3 py-2 text-ivory sm:px-5"
+      data-mobile={mobile ? "" : undefined}
+      ref={screen}
+    >
       <WeddingBackdrop view="live" />
       <p className="sr-only" role="status">
         {offline ? "Reconnecting to the photo wall…" : fullscreenError ? "Fullscreen isn’t available in this browser." : ""}
@@ -403,7 +456,7 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
           </div>
         </div>
         <nav aria-label="Wall controls" className="flex shrink-0 gap-2">
-          {supportsFullscreen && (
+          {!mobile && supportsFullscreen && (
             <button
               aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
               className={iconClass}
@@ -424,7 +477,7 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
         </nav>
       </header>
 
-      {mobile && cards.length > 0 ? <MobileWall board={mobileLayout}>{boardContent}</MobileWall> : boardContent}
+      {mobile && cards.length > 0 ? <MobileWall board={mobileLayout} onRaise={raise}>{boardContent}</MobileWall> : boardContent}
     </main>
   );
 }

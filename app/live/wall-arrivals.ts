@@ -1,6 +1,6 @@
 import type { LiveShot } from "@/lib/wall";
 
-export type WallEntry = { shot: LiveShot; delay: number | null; layer: number; spinOrder?: number };
+export type WallEntry = { shot: LiveShot; delay: number | null; layer: number; spinOrder?: number; raised?: boolean };
 
 type WallFeed = {
   cards: WallEntry[];
@@ -33,7 +33,7 @@ export function mergeShots(feed: WallFeed, incoming: LiveShot[], spotlight: bool
     }
     unseen.delete(shot.id);
     const old = entry.shot;
-    if (old.url !== shot.url || old.mediaType !== shot.mediaType || old.table !== shot.table) {
+    if (old.url !== shot.url || old.mediaType !== shot.mediaType || old.table !== shot.table || old.message !== shot.message) {
       kept.push({ ...entry, shot });
       changed = true;
     } else {

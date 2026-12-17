@@ -5,10 +5,14 @@ export type Camera = Point & { scale: number };
 export const DEFAULT_SCALE = 1;
 export const MAX_SCALE = 2.5;
 
-type Geometry = { board: BoardSize; viewport: BoardSize };
+export type Geometry = { board: BoardSize; viewport: BoardSize; landscape?: boolean };
 
-export function minimumScale({ board, viewport }: Geometry) {
-  return Math.min(DEFAULT_SCALE, viewport.width / board.width, viewport.height / board.height);
+export function minimumScale({ board, viewport, landscape }: Geometry) {
+  const widthScale = viewport.width / board.width;
+  const heightScale = viewport.height / board.height;
+  return landscape
+    ? Math.min(MAX_SCALE, Math.max(widthScale, heightScale))
+    : Math.min(DEFAULT_SCALE, widthScale, heightScale);
 }
 
 function axisOffset(offset: number, viewLength: number, boardLength: number) {
