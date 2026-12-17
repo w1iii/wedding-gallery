@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { wedding } from "@/config/wedding";
 import { readTableWall } from "@/lib/server/table-wall";
 import { parseTableNumber, SHOT_LIMIT, videoPreviewSrc } from "@/lib/wall";
@@ -6,8 +7,9 @@ import { TypedCopy } from "../../home-intro";
 import { WeddingHero } from "../../wedding-hero";
 import { ShotComposer } from "./shot-composer";
 
-export async function TableWall({ rawTable, tableKey, animateLanding }: {
+export async function TableWall({ rawTable, tableKey, animateLanding, navigation }: {
   animateLanding?: boolean;
+  navigation?: ReactNode;
   rawTable: string | string[] | undefined;
   tableKey: string | string[] | undefined;
 }) {
@@ -24,6 +26,7 @@ export async function TableWall({ rawTable, tableKey, animateLanding }: {
         <p className="wedding-qr-intro w-full max-w-md rounded-2xl border border-line bg-ivory p-4 font-serif text-2xl leading-tight text-balance text-ink sm:p-6">
           Please scan the QR code on your table.
         </p>
+        {navigation}
         {animateLanding && <FallingFlowers />}
       </WeddingHero>
     );
@@ -88,6 +91,7 @@ export async function TableWall({ rawTable, tableKey, animateLanding }: {
           <a className="button-secondary self-center" href="/gallery">See the other tables</a>
         )}
       </div>
+      {navigation}
     </WeddingHero>
   );
 }
