@@ -19,7 +19,7 @@
 ## Media and limits
 
 - Use file inputs: Take photo uses `accept="image/*" capture="environment"`; Record video uses `accept="video/*" capture="environment"` and shows “10-second max.” No separate file picker button.
-- Resize photos in the browser to at most 2,000 pixels on the long edge and encode as JPEG at about 0.82 quality. Check videos in the browser for a 10-second duration with 0.5 seconds of tolerance and a 50 MB size limit; also enforce the size limit server-side. Show friendly rejection messages.
+- Resize photos in the browser to at most 2,000 pixels on the long edge and encode as JPEG at about 0.82 quality. Check videos in the browser for a 10-second duration with 0.5 seconds of tolerance. In supported browsers, make a smaller local copy of oversized videos up to 150 MB; leave the original untouched. Limit uploads to 10 MB (10,000,000 bytes), checking prepared files before reserving a slot and enforcing the size on the server. Show friendly rejection messages.
 - Optional guest name: 40 characters max. Optional greeting: 140 characters max.
 - Five shared slots per table, not per phone. Enforce slots 1–5 and `unique(table_number, slot)` in Postgres. Preview and retake do not claim a slot; Send claims a temporary hold, and only successful confirmation uses a shot. Hidden shots still count toward the limit.
 
@@ -27,7 +27,7 @@
 
 - `tables`: integer `number` primary key and non-null text `secret_key`.
 - `shots`: UUID `id`, `table_number` FK, `slot`, `storage_path`, `media_type` (`photo` or `video`), `guest_name`, `message`, `status` (`pending`, `visible`, or `hidden`), and `created_at` timestamptz.
-- Enable RLS with no public policies. Access the database only on the server with `SUPABASE_SECRET_KEY`. Use a public-read `shots` bucket with a 50 MB file cap and image/video MIME restrictions. Dashboard moderation sets `status` to `hidden`; it does not revoke public object URLs.
+- Enable RLS with no public policies. Access the database only on the server with `SUPABASE_SECRET_KEY`. Use a public-read `shots` bucket with a 10 MB file cap and image/video MIME restrictions. Dashboard moderation sets `status` to `hidden`; it does not revoke public object URLs.
 - `POST /api/shots/reserve` takes `{table, key, mediaType, contentType, size}`, validates the key and metadata, deletes pending reservations older than 10 minutes and cleans up their objects, claims the lowest free slot with conflict retries, and returns a shot ID and signed upload URL.
 - Upload bytes straight from the browser to Supabase Storage, never through Next.js. Release the pending slot on a failed upload. Use unique object paths so expired uploads cannot affect later reservations.
 - `POST /api/shots/confirm` takes `{shotId, table, key, name, message}`, checks that the uploaded object exists, and makes the shot visible.
@@ -40,6 +40,7 @@
 - `scripts/seed.ts`: create N numbered tables with random keys without overwriting existing keys.
 - `scripts/qr.ts`: generate one high-error-correction PNG per table in `qr-codes/`, named by table number, using `BASE_URL`.
 - `scripts/download.ts`: download visible shots to one folder per table.
+- `scripts/storage-usage.ts`: report current storage in the `shots` bucket without changing files.
 - `.env.example`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `BASE_URL`.
 - Ignore `.env.local` and `qr-codes/`. Never commit secrets or generated table QR codes.
 

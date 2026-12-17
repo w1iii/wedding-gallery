@@ -4,7 +4,7 @@ Guests scan a table QR code, share up to five photos or short videos per table, 
 
 ## Set up Supabase
 
-1. Create a [Supabase project](https://supabase.com/dashboard). In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql). It creates the tables, enables row-level security, and configures the public `shots` bucket. In **Storage Settings**, confirm the project's global upload limit is at least 50 MB.
+1. Create a [Supabase project](https://supabase.com/dashboard). In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql). It creates the tables, enables row-level security, and configures the public `shots` bucket with a 10 MB file limit. In **Storage Settings**, confirm the project's global upload limit is at least 10 MB.
 2. Copy the environment example. Get the **Project URL** from the Supabase Connect dialog and the **publishable** and **secret** keys from **Project Settings → API Keys**.
 
    ```bash
@@ -41,7 +41,7 @@ npm run dev -- --hostname "$MAC_IP"
 
 In another terminal, run `BASE_URL="http://$(ipconfig getifaddr en0):3000" npm run qr`, then scan a PNG. Preview and retake without using a slot. Send a shot and check that it appears and the shared count drops. Open `/gallery` and swipe through the table's shots.
 
-To test slot contention, run `npm run test:reserve -- http://localhost:3000` against the running app. Use the LAN origin instead if you bound Next.js to the LAN IP. The script creates an isolated table, checks that exactly five of ten concurrent reserves succeed, and cleans up.
+Against a test project and its running app, run `npm run test:reserve -- http://localhost:3000`. Use the LAN origin instead if you bound Next.js to the LAN IP. The script creates an isolated table, checks that a file one byte over 10 MB uses no slot and that exactly five of ten concurrent reserves at 10 MB succeed, then cleans up. It doesn't upload files.
 
 For a projector, open `/live` and select **Fullscreen**. All visible shots stay on one Polaroid wall. Drag a card by its white border, or tab to it and use the arrow keys, to arrange the wall in that browser tab. New cards slide into empty space first, overlapping only when the wall is full. The wall scrolls on phones. Videos loop muted while visible. Send a shot from another device to check that it appears without a refresh.
 
@@ -75,4 +75,11 @@ npm run download -- ~/wedding-photos
 
 Only `visible` shots are downloaded. Existing files are skipped. Use a new output directory for a fresh export; exports are not synced and do not remove files later marked hidden. Keep custom export directories outside Git.
 
-Photos are resized to JPEG in the browser. Videos are limited to 10 seconds with a 0.5-second tolerance and 50 MB. The app doesn't transcode videos, so playback depends on browser support. Uploads go directly to Supabase Storage, not through Vercel.
+Photos are resized to JPEG in the browser before the size check. Photos and videos each have a 10 MB upload limit (10,000,000 bytes). Videos are also limited to 10 seconds with a 0.5-second tolerance. If a video is over 10 MB and at most 150 MB, supported browsers try to make a smaller copy at up to 720p before upload. The original is untouched. Keep the page open while the copy is prepared. If the browser can't compress it, try HD at 30 fps or record a shorter clip. Videos that already fit are uploaded as recorded; playback depends on the browser's codec support. Uploads go directly to Supabase Storage, not through Vercel.
+
+## Stay within Supabase Free limits
+
+- **Roll out the cap.** In a test project, set the `shots` bucket's file size limit to 10 MB in **Storage → shots → Edit bucket** and deploy the updated app. Test a supported file at the limit and one just over it; confirm rejected uploads leave the table's remaining count unchanged. Check playback of any existing files larger than 10 MB. Once verified, deploy the app and lower the live bucket's limit during a quiet period so in-flight uploads can finish. Lowering the limit does not delete existing files.
+- **Check storage.** Run `npm run storage:usage` to list the current bytes in the `shots` bucket, including hidden and unlinked files, without modifying anything. It warns when this bucket alone uses 800 MB (80% of the 1 GB Free allowance). Check **Supabase → Organization → Usage** for overall storage and bandwidth; the command does not measure other buckets, projects, or egress. At 14 tables, 70 new uploads at the cap would use at most 700 MB.
+- **Free space safely.** Before deleting anything, back up the files and verify the backup against the originals. `npm run download` covers visible shots only; back up hidden and unlinked objects separately if you plan to remove them. Hide any visible shot before removing its file so the wall won't show a broken link, then delete only the verified originals in the **Storage** dashboard. Hiding a shot alone doesn't free storage. No files are deleted by the storage report.
+- **Watch bandwidth separately.** Repeated views and video plays use bandwidth without increasing storage. If usage rises quickly during testing, consider tap-to-play on `/live`.

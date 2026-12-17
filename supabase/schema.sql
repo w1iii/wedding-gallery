@@ -26,7 +26,7 @@ grant select, insert, update, delete on public.tables, public.shots to service_r
 
 -- Public reads by URL need no storage.objects policy. Do not grant public listing or writes.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('shots', 'shots', true, 50000000, array['image/*', 'video/*'])
+values ('shots', 'shots', true, 10000000, array['image/*', 'video/*'])
 on conflict (id) do update
 set public = excluded.public,
     file_size_limit = excluded.file_size_limit,

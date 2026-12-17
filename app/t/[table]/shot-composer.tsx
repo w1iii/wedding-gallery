@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { postShot, resizePhoto, uploadDirect, UploadError } from "@/lib/shot-upload";
-import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_VIDEO_SECONDS, type MediaType } from "@/lib/wall";
+import { compressVideo, MAX_VIDEO_SOURCE_BYTES } from "@/lib/video-compress";
+import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_MEDIA_MB, MAX_VIDEO_SECONDS, type MediaType } from "@/lib/wall";
 
 const captureOptions = [
   { kind: "photo", label: "Take photo", accept: "image/*" },
@@ -29,7 +30,7 @@ function CaptureIcon({ kind }: { kind: MediaType }) {
 }
 
 type Preview = { url: string; kind: MediaType; file: File };
-type Stage = "preparing" | "uploading" | "confirming" | null;
+type Stage = "preparing" | "compressing" | "uploading" | "confirming" | null;
 
 export function ShotComposer({ table }: { table: number }) {
   const router = useRouter();
@@ -42,6 +43,9 @@ export function ShotComposer({ table }: { table: number }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const previewUrl = useRef<string | null>(null);
   const photo = useRef<HTMLImageElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const compressedVideo = useRef<Blob | null>(null);
+  const compression = useRef<AbortController | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false);
@@ -49,6 +53,7 @@ export function ShotComposer({ table }: { table: number }) {
 
   useEffect(() => {
     return () => {
+      compression.current?.abort();
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     };
   }, []);
@@ -56,6 +61,7 @@ export function ShotComposer({ table }: { table: number }) {
   function clearPreview() {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = null;
+    compressedVideo.current = null;
     setPreview(null);
     setPreviewReady(false);
     setError("");
@@ -73,8 +79,8 @@ export function ShotComposer({ table }: { table: number }) {
       setError("We couldn’t open that shot. Take a photo or record a video to try again.");
       return;
     }
-    if (kind === "video" && file.size > MAX_MEDIA_BYTES) {
-      setError("This video is too large. Try recording a shorter clip of 50 MB or less.");
+    if (kind === "video" && file.size > MAX_VIDEO_SOURCE_BYTES) {
+      setError("This video is too large to compress on your phone. Try HD at 30 fps or record a shorter clip.");
       return;
     }
 
@@ -115,7 +121,22 @@ export function ShotComposer({ table }: { table: number }) {
     try {
       if (!shotId) {
         setStage("preparing");
-        const file = preview.kind === "photo" && photo.current ? await resizePhoto(photo.current) : preview.file;
+        let file: Blob = preview.file;
+        if (preview.kind === "photo" && photo.current) {
+          file = await resizePhoto(photo.current);
+        } else if (preview.kind === "video" && file.size > MAX_MEDIA_BYTES) {
+          if (!compressedVideo.current) {
+            if (!video.current) throw new UploadError("compression_failed", "We couldn’t open that video. Try recording it again.");
+            setStage("compressing");
+            setProgress(0);
+            compression.current = new AbortController();
+            compressedVideo.current = await compressVideo(video.current, compression.current.signal, setProgress);
+          }
+          file = compressedVideo.current;
+        }
+        if (file.size > MAX_MEDIA_BYTES) {
+          throw new UploadError("invalid_size", `This ${preview.kind} is too large. Try another shot of ${MAX_MEDIA_MB} MB or less.`);
+        }
         const reservation = await postShot<{ shotId: string; uploadUrl: string }>("reserve", {
           ...credentials, mediaType: preview.kind, contentType: file.type, size: file.size,
         });
@@ -144,6 +165,7 @@ export function ShotComposer({ table }: { table: number }) {
       setError(failure instanceof UploadError ? failure.message : "Couldn’t finish sending. Please try again.");
       if (code === "table_full") router.refresh();
     } finally {
+      compression.current = null;
       setStage(null);
       inFlight.current = false;
     }
@@ -213,8 +235,12 @@ export function ShotComposer({ table }: { table: number }) {
                 onLoadedMetadata={(event) => checkDuration(preview.url, event.currentTarget.duration)}
                 playsInline
                 preload="metadata"
+                ref={video}
                 src={preview.url}
               />
+            )}
+            {preview.kind === "video" && preview.file.size > MAX_MEDIA_BYTES && (
+              <p className="mt-2 text-sm text-muted">We’ll make a smaller copy before sending. Your original won’t be changed.</p>
             )}
           </>
         )}
@@ -233,7 +259,12 @@ export function ShotComposer({ table }: { table: number }) {
           </button>
           {stage && (
             <div aria-live="polite" className="text-sm text-muted">
-              {stage === "preparing" ? "Preparing your shot…" : stage === "confirming" ? "Finishing up…" : (
+              {stage === "preparing" ? "Preparing your shot…" : stage === "compressing" ? (
+                <>
+                  <p>Compressing video… {progress}%</p>
+                  <progress aria-label="Video compression progress" className="mt-1 w-full accent-navy" max={100} value={progress} />
+                </>
+              ) : stage === "confirming" ? "Finishing up…" : (
                 <>
                   <p>Uploading… {progress}%</p>
                   <progress aria-label="Upload progress" className="mt-1 w-full accent-navy" max={100} value={progress} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { MAX_MEDIA_MB } from "./wall";
+
 export class UploadError extends Error {
   constructor(readonly code: string, message: string) {
     super(message);
@@ -49,7 +51,7 @@ export function uploadDirect(url: string, blob: Blob, onProgress: (percent: numb
     });
     xhr.addEventListener("load", () => {
       if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else if (xhr.status === 413) reject(new UploadError("invalid_size", "Choose a file that is 50 MB or smaller."));
+      else if (xhr.status === 413) reject(new UploadError("invalid_size", `Choose a file that is ${MAX_MEDIA_MB} MB or smaller.`));
       else fail();
     });
     xhr.addEventListener("error", fail);

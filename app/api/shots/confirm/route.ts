@@ -3,6 +3,7 @@ import {
   ShotRequestError, shotEndpoint, shotJson,
 } from "@/lib/server/shot-requests";
 import { pendingCutoff, releasePending } from "@/lib/server/shot-storage";
+import { MAX_MEDIA_MB } from "@/lib/wall";
 
 function expired() {
   return new ShotRequestError(410, "expired", "This upload expired. Please send it again.");
@@ -31,7 +32,7 @@ export const POST = shotEndpoint(async (request) => {
   }
   if (!isShotSize(file.size) || !isShotContentType(shot.media_type, file.contentType)) {
     await releasePending(supabase, table, shotId);
-    throw new ShotRequestError(422, "invalid_upload", "Choose a supported photo or video that is 50 MB or smaller.");
+    throw new ShotRequestError(422, "invalid_upload", `Choose a supported photo or video that is ${MAX_MEDIA_MB} MB or smaller.`);
   }
 
   const { data: confirmed, error: updateError } = await supabase.from("shots")
