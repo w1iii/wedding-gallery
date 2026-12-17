@@ -28,6 +28,14 @@ export function boundCamera(camera: Camera, { board, viewport }: Geometry): Came
   };
 }
 
+export function cameraFromScroll(scroll: Point, scale: number, geometry: Geometry) {
+  return boundCamera({ x: -scroll.x, y: -scroll.y, scale }, geometry);
+}
+
+export function scrollFromCamera({ x, y }: Camera): Point {
+  return { x: Math.max(0, -x), y: Math.max(0, -y) };
+}
+
 export function center({ width, height }: BoardSize): Point {
   return { x: width / 2, y: height / 2 };
 }

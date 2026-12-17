@@ -213,13 +213,16 @@ function WallCard({ entry, position, mobile, stacked, spinPhase, spinOffset, onS
           onSpinEnd(spinOrder);
         }
       }}
+      onClick={mobile && stacked ? (event) => {
+        if (!(event.target instanceof Element && event.target.closest("button"))) onRaise(shot.id);
+      } : undefined}
       onFocus={() => { if (canMove) onRaise(shot.id); }}
       onKeyDown={moveByKey}
-      onLostPointerCapture={release}
-      onPointerCancel={release}
-      onPointerDown={grab}
-      onPointerMove={drag}
-      onPointerUp={(event) => { drag(event); release(event); }}
+      onLostPointerCapture={canMove ? release : undefined}
+      onPointerCancel={canMove ? release : undefined}
+      onPointerDown={canMove ? grab : undefined}
+      onPointerMove={canMove ? drag : undefined}
+      onPointerUp={canMove ? (event) => { drag(event); release(event); } : undefined}
       style={style}
       tabIndex={canMove || stacked ? 0 : undefined}
     >
@@ -477,7 +480,7 @@ export function PolaroidWall({ initialShots, capacity }: { initialShots: LiveSho
         </nav>
       </header>
 
-      {mobile && cards.length > 0 ? <MobileWall board={mobileLayout} onRaise={raise}>{boardContent}</MobileWall> : boardContent}
+      {mobile && cards.length > 0 ? <MobileWall board={mobileLayout}>{boardContent}</MobileWall> : boardContent}
     </main>
   );
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { initialWallFeed, mergeShots } from "../app/live/wall-arrivals.ts";
-import { boundCamera, center, MAX_SCALE, minimumScale, resizeCamera, zoomCamera } from "../app/live/wall-camera.ts";
+import { boundCamera, cameraFromScroll, center, MAX_SCALE, minimumScale, resizeCamera, scrollFromCamera, zoomCamera } from "../app/live/wall-camera.ts";
 import { placeCards, placeMobileCards } from "../app/live/wall-layout.ts";
 
 const ids = Array.from({ length: 70 }, (_, index) => `shot-${index}`);
@@ -95,7 +95,7 @@ test("camera clamps panning on all four edges and zoom between fit and 2.5x", ()
   assert.deepEqual(boundCamera({ ...fit, x: -300, y: 300 }, portrait), fit);
 });
 
-test("pinch keeps its board anchor and rotation keeps the viewed area when it fits", () => {
+test("zoom keeps its board anchor and rotation keeps the viewed area when it fits", () => {
   const camera = { x: -400, y: -420, scale: 1 };
   const from = { x: 170, y: 200 };
   const to = { x: 187, y: 220 };
@@ -108,6 +108,19 @@ test("pinch keeps its board anchor and rotation keeps the viewed area when it fi
   assert.deepEqual(boardPoint(rotated, center(landscape.viewport)), boardPoint(camera, center(portrait.viewport)));
   const fit = zoomCamera(camera, 0.01, from, to, portrait);
   assert.equal(resizeCamera(fit, portrait, landscape).scale, minimumScale(landscape));
+});
+
+test("native scroll offsets round-trip after zoom, including a centered axis", () => {
+  const { viewport } = portrait;
+  const anchor = center(viewport);
+  const scrolled = cameraFromScroll({ x: 480, y: 630 }, 1, portrait);
+  assert.deepEqual(scrolled, { x: -480, y: -630, scale: 1 });
+  const zoomed = zoomCamera(scrolled, 1.35, anchor, anchor, portrait);
+  assert.deepEqual(cameraFromScroll(scrollFromCamera(zoomed), zoomed.scale, portrait), zoomed);
+  const fitted = zoomCamera(zoomed, 0, anchor, anchor, portrait);
+  assert.ok(fitted.y > 0, "portrait Fit centers the board vertically when width is limiting");
+  assert.deepEqual(scrollFromCamera(fitted), { x: 0, y: 0 });
+  assert.deepEqual(cameraFromScroll({ x: 0, y: 0 }, fitted.scale, portrait), fitted);
 });
 
 test("landscape Fit fills the viewport while leaving offscreen photos reachable", () => {
