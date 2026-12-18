@@ -3,7 +3,8 @@ export const GUEST_NAME_LIMIT = 40;
 export const GREETING_LIMIT = 140;
 export const MAX_MEDIA_MB = 10;
 export const MAX_MEDIA_BYTES = MAX_MEDIA_MB * 1_000_000;
-export const MAX_VIDEO_SECONDS = 10.5;
+export const MAX_VIDEO_SECONDS = 10;
+export const VIDEO_RECORDING_TOLERANCE_SECONDS = 0.5;
 
 export type MediaType = "photo" | "video";
 

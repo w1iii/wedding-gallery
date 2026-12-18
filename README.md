@@ -77,7 +77,7 @@ npm run download -- ~/wedding-photos
 
 Only `visible` shots are downloaded. Existing files are skipped. Use a new output directory for a fresh export; exports are not synced and do not remove files later marked hidden. Keep custom export directories outside Git.
 
-Photos are resized to JPEG in the browser before the size check. Photos and videos each have a 10 MB upload limit (10,000,000 bytes). Videos are also limited to 10 seconds with a 0.5-second tolerance. If a video is over 10 MB and at most 150 MB, supported browsers try to make a smaller copy at up to 720p before upload. The original is untouched. Keep the page open while the copy is prepared. If the browser can't compress it, try HD at 30 fps or record a shorter clip. Videos that already fit are uploaded as recorded; playback depends on the browser's codec support. Uploads go directly to Supabase Storage, not through Vercel.
+Photos are resized to JPEG in the browser before the size check. Photos and videos each have a 10 MB upload limit (10,000,000 bytes). Guests can record a video or choose one from their device. The browser checks for a 10-second limit, with a 0.5-second tolerance for recordings only. If a video is over 10 MB and at most 150 MB, supported browsers try to make a smaller copy at up to 720p before upload. The original is untouched. Keep the page open while the copy is prepared. If the browser can't compress it, try HD at 30 fps or use a smaller clip. Videos that already fit are uploaded unchanged; playback depends on the browser's codec support. Uploads go directly to Supabase Storage, not through Vercel.
 
 ## Stay within Supabase Free limits
 

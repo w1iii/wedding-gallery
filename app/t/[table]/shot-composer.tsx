@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { postShot, resizePhoto, uploadDirect, UploadError } from "@/lib/shot-upload";
 import { compressVideo, MAX_VIDEO_SOURCE_BYTES } from "@/lib/video-compress";
-import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_MEDIA_MB, MAX_VIDEO_SECONDS, type MediaType } from "@/lib/wall";
+import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_MEDIA_MB, MAX_VIDEO_SECONDS, VIDEO_RECORDING_TOLERANCE_SECONDS, type MediaType } from "@/lib/wall";
 
 const captureOptions = [
   { source: "camera", kind: "photo", label: "Take photo", accept: "image/*", capture: "environment", retryLabel: "Retake photo" },
   { source: "video", kind: "video", label: "Record video", accept: "video/*", capture: "environment", retryLabel: "Record again" },
   { source: "library", kind: "photo", label: "Upload photo", accept: "image/*", capture: undefined, retryLabel: "Choose another photo" },
+  { source: "video-library", kind: "video", label: "Upload video", accept: "video/*", capture: undefined, retryLabel: "Choose another video" },
 ] as const;
 
 type CaptureOption = (typeof captureOptions)[number];
@@ -58,6 +59,7 @@ export function ShotComposer({ table }: { table: number }) {
     camera: useRef<HTMLInputElement>(null),
     video: useRef<HTMLInputElement>(null),
     library: useRef<HTMLInputElement>(null),
+    "video-library": useRef<HTMLInputElement>(null),
   };
   const inFlight = useRef(false);
   const locked = stage !== null || confirmId !== null;
@@ -87,11 +89,11 @@ export function ShotComposer({ table }: { table: number }) {
     setNotice("");
     const { kind } = option;
     if (!file.type.startsWith(kind === "photo" ? "image/" : "video/")) {
-      setError(kind === "photo" ? "We couldn’t open that photo. Try another image." : "We couldn’t open that video. Try recording it again.");
+      setError(kind === "photo" ? "We couldn’t open that photo. Try another image." : "We couldn’t open that video. Try another clip.");
       return;
     }
     if (kind === "video" && file.size > MAX_VIDEO_SOURCE_BYTES) {
-      setError("This video is too large to compress on your phone. Try HD at 30 fps or record a shorter clip.");
+      setError("This video is too large to compress on your phone. Try a smaller clip.");
       return;
     }
 
@@ -106,12 +108,13 @@ export function ShotComposer({ table }: { table: number }) {
     setError(message);
   }
 
-  function checkDuration(url: string, duration: number) {
+  function checkDuration({ url, option }: Preview, duration: number) {
     if (previewUrl.current !== url) return;
+    const maxDuration = MAX_VIDEO_SECONDS + (option.source === "video" ? VIDEO_RECORDING_TOLERANCE_SECONDS : 0);
     if (!Number.isFinite(duration) || duration <= 0) {
-      showPreviewError(url, "We couldn’t check this video’s length. Try recording it again.");
-    } else if (duration > MAX_VIDEO_SECONDS) {
-      showPreviewError(url, "This video is too long. Record a new clip of 10 seconds or less.");
+      showPreviewError(url, "We couldn’t check this video’s length. Try another clip.");
+    } else if (duration > maxDuration) {
+      showPreviewError(url, `This video is too long. Use a clip of ${MAX_VIDEO_SECONDS} seconds or less.`);
     } else {
       setPreviewReady(true);
     }
@@ -137,7 +140,7 @@ export function ShotComposer({ table }: { table: number }) {
           file = await resizePhoto(photo.current);
         } else if (preview.kind === "video" && file.size > MAX_MEDIA_BYTES) {
           if (!compressedVideo.current) {
-            if (!video.current) throw new UploadError("compression_failed", "We couldn’t open that video. Try recording it again.");
+            if (!video.current) throw new UploadError("compression_failed", "We couldn’t open that video. Try another clip.");
             setStage("compressing");
             setProgress(0);
             compression.current = new AbortController();
@@ -184,12 +187,12 @@ export function ShotComposer({ table }: { table: number }) {
 
   return (
     <form aria-label="Share a shot" onSubmit={send}>
-      <div className="grid gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+      <div className="grid gap-2 min-[360px]:grid-cols-2">
         {captureOptions.map((option) => (
-          <label key={option.source} className={`relative flex${option.source === "library" ? " min-[360px]:col-span-2 sm:col-span-1" : ""}`}>
+          <label key={option.source} className="relative flex">
             <input
               accept={option.accept}
-              aria-describedby={option.kind === "video" ? "capture-video-limit" : undefined}
+              aria-describedby={option.kind === "video" ? `capture-${option.source}-limit` : undefined}
               aria-labelledby={`capture-${option.source}-label`}
               capture={option.capture}
               className="peer sr-only"
@@ -202,7 +205,7 @@ export function ShotComposer({ table }: { table: number }) {
               <CaptureIcon source={option.source} />
               <span>
                 <span id={`capture-${option.source}-label`} className="block">{option.label}</span>
-                {option.kind === "video" && <span id="capture-video-limit" className="mt-0.5 block text-xs font-normal text-muted">10-second max</span>}
+                {option.kind === "video" && <span id={`capture-${option.source}-limit`} className="mt-0.5 block text-xs font-normal text-muted">{MAX_VIDEO_SECONDS}-second max</span>}
               </span>
             </span>
           </label>
@@ -243,7 +246,7 @@ export function ShotComposer({ table }: { table: number }) {
                 controls
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}
-                onLoadedMetadata={(event) => checkDuration(preview.url, event.currentTarget.duration)}
+                onLoadedMetadata={(event) => checkDuration(preview, event.currentTarget.duration)}
                 playsInline
                 preload="metadata"
                 ref={video}
