@@ -7,6 +7,20 @@ import { TypedCopy } from "../../home-intro";
 import { WeddingHero } from "../../wedding-hero";
 import { ShotComposer } from "./shot-composer";
 
+function TablePhotoNavigation({ insideSharePanel = false }: { insideSharePanel?: boolean }) {
+  return (
+    <nav aria-label="Browse wedding photos" className="grid grid-cols-2 gap-2 self-center">
+      <a className={insideSharePanel ? "button-primary" : "button-secondary"} href="/gallery">See the other tables</a>
+      <a
+        className={`button-secondary bg-transparent hover:bg-transparent hover:underline ${insideSharePanel ? "" : "border-ivory text-ivory focus-visible:outline-ivory"}`}
+        href="/live"
+      >
+        Live photo wall
+      </a>
+    </nav>
+  );
+}
+
 export async function TableWall({ rawTable, tableKey, animateLanding, navigation }: {
   animateLanding?: boolean;
   navigation?: ReactNode;
@@ -50,7 +64,7 @@ export async function TableWall({ rawTable, tableKey, animateLanding, navigation
             {wall.shotsLeft > 0 ? (
               <ShotComposer key={table} table={table} />
             ) : (
-              <a className="button-primary w-full sm:w-auto" href="/gallery">See the other tables</a>
+              <TablePhotoNavigation insideSharePanel />
             )}
           </div>
         </section>
@@ -87,9 +101,7 @@ export async function TableWall({ rawTable, tableKey, animateLanding, navigation
             </ul>
           )}
         </section>
-        {wall.shotsLeft > 0 && (
-          <a className="button-secondary self-center" href="/gallery">See the other tables</a>
-        )}
+        {wall.shotsLeft > 0 && <TablePhotoNavigation />}
       </div>
       {navigation}
     </WeddingHero>
