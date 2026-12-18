@@ -7,29 +7,37 @@ import { compressVideo, MAX_VIDEO_SOURCE_BYTES } from "@/lib/video-compress";
 import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_MEDIA_MB, MAX_VIDEO_SECONDS, type MediaType } from "@/lib/wall";
 
 const captureOptions = [
-  { kind: "photo", label: "Take photo", accept: "image/*" },
-  { kind: "video", label: "Record video", accept: "video/*" },
+  { source: "camera", kind: "photo", label: "Take photo", accept: "image/*", capture: "environment", retryLabel: "Retake photo" },
+  { source: "video", kind: "video", label: "Record video", accept: "video/*", capture: "environment", retryLabel: "Record again" },
+  { source: "library", kind: "photo", label: "Upload photo", accept: "image/*", capture: undefined, retryLabel: "Choose another photo" },
 ] as const;
 
-function CaptureIcon({ kind }: { kind: MediaType }) {
+type CaptureOption = (typeof captureOptions)[number];
+
+function CaptureIcon({ source }: { source: CaptureOption["source"] }) {
   return (
     <svg aria-hidden="true" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24">
-      {kind === "photo" ? (
+      {source === "camera" ? (
         <>
           <path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
           <circle cx="12" cy="13" r="3.5" />
         </>
-      ) : (
+      ) : source === "video" ? (
         <>
           <rect x="3" y="6" width="12" height="12" rx="2" />
           <path d="m15 10 6-3v10l-6-3" />
+        </>
+      ) : (
+        <>
+          <path d="M12 16V4m-4 4 4-4 4 4" />
+          <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
         </>
       )}
     </svg>
   );
 }
 
-type Preview = { url: string; kind: MediaType; file: File };
+type Preview = { url: string; kind: MediaType; file: File; option: CaptureOption };
 type Stage = "preparing" | "compressing" | "uploading" | "confirming" | null;
 
 export function ShotComposer({ table }: { table: number }) {
@@ -46,8 +54,11 @@ export function ShotComposer({ table }: { table: number }) {
   const video = useRef<HTMLVideoElement>(null);
   const compressedVideo = useRef<Blob | null>(null);
   const compression = useRef<AbortController | null>(null);
-  const photoInput = useRef<HTMLInputElement>(null);
-  const videoInput = useRef<HTMLInputElement>(null);
+  const inputs = {
+    camera: useRef<HTMLInputElement>(null),
+    video: useRef<HTMLInputElement>(null),
+    library: useRef<HTMLInputElement>(null),
+  };
   const inFlight = useRef(false);
   const locked = stage !== null || confirmId !== null;
 
@@ -67,16 +78,16 @@ export function ShotComposer({ table }: { table: number }) {
     setError("");
   }
 
-  function selectFile(event: ChangeEvent<HTMLInputElement>) {
+  function selectFile(event: ChangeEvent<HTMLInputElement>, option: CaptureOption) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!file) return;
 
     clearPreview();
     setNotice("");
-    const kind = file.type.startsWith("image/") ? "photo" : file.type.startsWith("video/") ? "video" : null;
-    if (!kind) {
-      setError("We couldn’t open that shot. Take a photo or record a video to try again.");
+    const { kind } = option;
+    if (!file.type.startsWith(kind === "photo" ? "image/" : "video/")) {
+      setError(kind === "photo" ? "We couldn’t open that photo. Try another image." : "We couldn’t open that video. Try recording it again.");
       return;
     }
     if (kind === "video" && file.size > MAX_VIDEO_SOURCE_BYTES) {
@@ -86,10 +97,10 @@ export function ShotComposer({ table }: { table: number }) {
 
     const url = URL.createObjectURL(file);
     previewUrl.current = url;
-    setPreview({ url, kind, file });
+    setPreview({ url, kind, file, option });
   }
 
-  function showPreviewError(url: string, message = "We couldn’t preview that shot. Try taking it again.") {
+  function showPreviewError(url: string, message = "We couldn’t preview that shot. Try another file.") {
     if (previewUrl.current !== url) return;
     clearPreview();
     setError(message);
@@ -173,25 +184,25 @@ export function ShotComposer({ table }: { table: number }) {
 
   return (
     <form aria-label="Share a shot" onSubmit={send}>
-      <div className="grid gap-2 min-[360px]:grid-cols-2">
-        {captureOptions.map(({ kind, label, accept }) => (
-          <label key={kind} className="relative flex">
+      <div className="grid gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+        {captureOptions.map((option) => (
+          <label key={option.source} className={`relative flex${option.source === "library" ? " min-[360px]:col-span-2 sm:col-span-1" : ""}`}>
             <input
-              accept={accept}
-              aria-describedby={kind === "video" ? "capture-video-limit" : undefined}
-              aria-labelledby={`capture-${kind}-label`}
-              capture="environment"
+              accept={option.accept}
+              aria-describedby={option.kind === "video" ? "capture-video-limit" : undefined}
+              aria-labelledby={`capture-${option.source}-label`}
+              capture={option.capture}
               className="peer sr-only"
               disabled={locked}
-              onChange={selectFile}
-              ref={kind === "photo" ? photoInput : videoInput}
+              onChange={(event) => selectFile(event, option)}
+              ref={inputs[option.source]}
               type="file"
             />
-            <span className={`flex min-h-16 w-full cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm leading-tight font-bold peer-disabled:cursor-default peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy sm:px-4 ${kind === "photo" ? "border-navy bg-navy text-white hover:bg-navy/90" : "border-line bg-white text-navy hover:bg-paper"}`}>
-              <CaptureIcon kind={kind} />
+            <span className={`flex min-h-16 w-full cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm leading-tight font-bold peer-disabled:cursor-default peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy sm:px-4 ${option.source === "camera" ? "border-navy bg-navy text-white hover:bg-navy/90" : "border-line bg-white text-navy hover:bg-paper"}`}>
+              <CaptureIcon source={option.source} />
               <span>
-                <span id={`capture-${kind}-label`} className="block">{label}</span>
-                {kind === "video" && <span id="capture-video-limit" className="mt-0.5 block text-xs font-normal text-muted">10-second max</span>}
+                <span id={`capture-${option.source}-label`} className="block">{option.label}</span>
+                {option.kind === "video" && <span id="capture-video-limit" className="mt-0.5 block text-xs font-normal text-muted">10-second max</span>}
               </span>
             </span>
           </label>
@@ -209,10 +220,10 @@ export function ShotComposer({ table }: { table: number }) {
               <button
                 className="min-h-12 rounded px-2 text-sm font-bold text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy disabled:opacity-60"
                 disabled={locked}
-                onClick={() => (preview.kind === "photo" ? photoInput : videoInput).current?.click()}
+                onClick={() => inputs[preview.option.source].current?.click()}
                 type="button"
               >
-                {preview.kind === "photo" ? "Retake photo" : "Record again"}
+                {preview.option.retryLabel}
               </button>
             </div>
             {preview.kind === "photo" ? (

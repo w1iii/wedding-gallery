@@ -18,7 +18,7 @@
 
 ## Media and limits
 
-- Use file inputs: Take photo uses `accept="image/*" capture="environment"`; Record video uses `accept="video/*" capture="environment"` and shows “10-second max.” No separate file picker button.
+- Use file inputs: Take photo uses `accept="image/*" capture="environment"`; Record video uses `accept="video/*" capture="environment"` and shows “10-second max.” Upload photo uses `accept="image/*"` without `capture` to pick an existing photo.
 - Resize photos in the browser to at most 2,000 pixels on the long edge and encode as JPEG at about 0.82 quality. Check videos in the browser for a 10-second duration with 0.5 seconds of tolerance. In supported browsers, make a smaller local copy of oversized videos up to 150 MB; leave the original untouched. Limit uploads to 10 MB (10,000,000 bytes), checking prepared files before reserving a slot and enforcing the size on the server. Show friendly rejection messages.
 - Optional guest name: 40 characters max. Optional greeting: 140 characters max.
 - Five shared slots per table, not per phone. Enforce slots 1–5 and `unique(table_number, slot)` in Postgres. Preview and retake do not claim a slot; Send claims a temporary hold, and only successful confirmation uses a shot. Hidden shots still count toward the limit.
