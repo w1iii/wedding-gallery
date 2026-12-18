@@ -17,6 +17,7 @@
     "storage:usage": "node --env-file-if-exists=.env.local scripts/storage-usage.ts",
     "test:reserve": "node --env-file-if-exists=.env.local scripts/test-reserve.ts",
     "test:shot-input": "node --test scripts/test-shot-input.ts",
+    "test:video-trim": "node --test scripts/test-video-trim.ts",
     "test:live": "node --test scripts/test-live-wall.ts",
     "test:storage": "node --test scripts/test-storage-usage.ts"
   },

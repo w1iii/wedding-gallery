@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { postShot, resizePhoto, uploadDirect, UploadError } from "@/lib/shot-upload";
 import { compressVideo, MAX_VIDEO_SOURCE_BYTES } from "@/lib/video-compress";
+import { clampVideoTrim, maxTrimLength, MIN_TRIM_TICKS, TRIM_TICKS_PER_SECOND, type VideoTrim } from "@/lib/video-trim";
 import { GREETING_LIMIT, GUEST_NAME_LIMIT, MAX_MEDIA_BYTES, MAX_MEDIA_MB, MAX_VIDEO_SECONDS, VIDEO_RECORDING_TOLERANCE_SECONDS, type MediaType } from "@/lib/wall";
 
 const captureOptions = [
@@ -45,6 +46,9 @@ export function ShotComposer({ table }: { table: number }) {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewReady, setPreviewReady] = useState(false);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [needsTrim, setNeedsTrim] = useState(false);
+  const [trim, setTrim] = useState<VideoTrim | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [stage, setStage] = useState<Stage>(null);
@@ -53,6 +57,7 @@ export function ShotComposer({ table }: { table: number }) {
   const previewUrl = useRef<string | null>(null);
   const photo = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const playingTrim = useRef(false);
   const compressedVideo = useRef<Blob | null>(null);
   const compression = useRef<AbortController | null>(null);
   const inputs = {
@@ -63,6 +68,7 @@ export function ShotComposer({ table }: { table: number }) {
   };
   const inFlight = useRef(false);
   const locked = stage !== null || confirmId !== null;
+  const durationTicks = Math.floor(videoDuration * TRIM_TICKS_PER_SECOND);
 
   useEffect(() => {
     return () => {
@@ -75,8 +81,12 @@ export function ShotComposer({ table }: { table: number }) {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = null;
     compressedVideo.current = null;
+    playingTrim.current = false;
     setPreview(null);
     setPreviewReady(false);
+    setVideoDuration(0);
+    setNeedsTrim(false);
+    setTrim(null);
     setError("");
   }
 
@@ -93,7 +103,7 @@ export function ShotComposer({ table }: { table: number }) {
       return;
     }
     if (kind === "video" && file.size > MAX_VIDEO_SOURCE_BYTES) {
-      setError("This video is too large to compress on your phone. Try a smaller clip.");
+      setError("This video is too large to edit here. Trim it in your photo app or choose a smaller clip.");
       return;
     }
 
@@ -113,16 +123,42 @@ export function ShotComposer({ table }: { table: number }) {
     const maxDuration = MAX_VIDEO_SECONDS + (option.source === "video" ? VIDEO_RECORDING_TOLERANCE_SECONDS : 0);
     if (!Number.isFinite(duration) || duration <= 0) {
       showPreviewError(url, "We couldn’t check this video’s length. Try another clip.");
-    } else if (duration > maxDuration) {
-      showPreviewError(url, `This video is too long. Use a clip of ${MAX_VIDEO_SECONDS} seconds or less.`);
     } else {
+      const tooLong = duration > maxDuration;
+      setVideoDuration(duration);
+      setNeedsTrim(tooLong);
+      if (tooLong) setTrim({ start: 0, length: MAX_VIDEO_SECONDS * TRIM_TICKS_PER_SECOND });
       setPreviewReady(true);
     }
   }
 
+  function editTrim(next: VideoTrim | null) {
+    const selection = next && clampVideoTrim(durationTicks, next);
+    if (video.current) {
+      video.current.pause();
+      video.current.currentTime = (selection?.start ?? 0) / TRIM_TICKS_PER_SECOND;
+    }
+    playingTrim.current = false;
+    compressedVideo.current = null;
+    setError("");
+    setTrim(selection);
+  }
+
+  function previewTrim() {
+    const player = video.current;
+    if (!player || !trim) return;
+    setError("");
+    player.currentTime = trim.start / TRIM_TICKS_PER_SECOND;
+    playingTrim.current = true;
+    void player.play().catch(() => {
+      playingTrim.current = false;
+      setError("We couldn’t play the preview. Try again.");
+    });
+  }
+
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || !preview || !previewReady) return;
+    if (inFlight.current || !preview || !previewReady || (needsTrim && !trim)) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const credentials = { table, key: new URLSearchParams(window.location.search).get("k") };
@@ -138,13 +174,17 @@ export function ShotComposer({ table }: { table: number }) {
         let file: Blob = preview.file;
         if (preview.kind === "photo" && photo.current) {
           file = await resizePhoto(photo.current);
-        } else if (preview.kind === "video" && file.size > MAX_MEDIA_BYTES) {
+        } else if (preview.kind === "video" && (trim || file.size > MAX_MEDIA_BYTES)) {
           if (!compressedVideo.current) {
             if (!video.current) throw new UploadError("compression_failed", "We couldn’t open that video. Try another clip.");
             setStage("compressing");
             setProgress(0);
             compression.current = new AbortController();
-            compressedVideo.current = await compressVideo(video.current, compression.current.signal, setProgress);
+            playingTrim.current = false;
+            compressedVideo.current = await compressVideo(video.current, compression.current.signal, setProgress, trim ? {
+              start: trim.start / TRIM_TICKS_PER_SECOND,
+              end: (trim.start + trim.length) / TRIM_TICKS_PER_SECOND,
+            } : undefined);
           }
           file = compressedVideo.current;
         }
@@ -205,7 +245,7 @@ export function ShotComposer({ table }: { table: number }) {
               <CaptureIcon source={option.source} />
               <span>
                 <span id={`capture-${option.source}-label`} className="block">{option.label}</span>
-                {option.kind === "video" && <span id={`capture-${option.source}-limit`} className="mt-0.5 block text-xs font-normal text-muted">{MAX_VIDEO_SECONDS}-second max</span>}
+                {option.kind === "video" && <span id={`capture-${option.source}-limit`} className="mt-0.5 block text-xs font-normal text-muted">Trim to {MAX_VIDEO_SECONDS} seconds</span>}
               </span>
             </span>
           </label>
@@ -243,17 +283,64 @@ export function ShotComposer({ table }: { table: number }) {
               <video
                 aria-label="Your video preview"
                 className="max-h-80 w-full rounded-lg bg-paper"
-                controls
+                controls={!trim}
                 key={preview.url}
                 onError={() => showPreviewError(preview.url)}
                 onLoadedMetadata={(event) => checkDuration(preview, event.currentTarget.duration)}
+                onTimeUpdate={(event) => {
+                  if (!trim || !playingTrim.current) return;
+                  const player = event.currentTarget;
+                  const end = (trim.start + trim.length) / TRIM_TICKS_PER_SECOND;
+                  if (player.currentTime >= end) {
+                    player.pause();
+                    player.currentTime = end;
+                    playingTrim.current = false;
+                  }
+                }}
                 playsInline
                 preload="metadata"
                 ref={video}
                 src={preview.url}
               />
             )}
-            {preview.kind === "video" && preview.file.size > MAX_MEDIA_BYTES && (
+            {preview.kind === "video" && previewReady && (trim ? (
+              <fieldset disabled={locked} className="mt-3 grid gap-2 rounded-lg border border-line p-3 text-sm">
+                <legend className="px-1 font-bold">Trim video</legend>
+                {needsTrim && <p>Choose up to {MAX_VIDEO_SECONDS} seconds to send.</p>}
+                <label className="grid font-bold">
+                  Start: {(trim.start / TRIM_TICKS_PER_SECOND).toFixed(1)} s
+                  <input
+                    className="h-11 w-full accent-navy"
+                    type="range"
+                    min={0}
+                    max={durationTicks - MIN_TRIM_TICKS}
+                    value={trim.start}
+                    aria-valuetext={`${trim.start / TRIM_TICKS_PER_SECOND} seconds`}
+                    onChange={(event) => editTrim({ ...trim, start: event.currentTarget.valueAsNumber })}
+                  />
+                </label>
+                <label className="grid font-bold">
+                  Length: {(trim.length / TRIM_TICKS_PER_SECOND).toFixed(1)} s
+                  <input
+                    className="h-11 w-full accent-navy"
+                    type="range"
+                    min={MIN_TRIM_TICKS}
+                    max={maxTrimLength(durationTicks, trim.start)}
+                    value={trim.length}
+                    aria-valuetext={`${trim.length / TRIM_TICKS_PER_SECOND} seconds`}
+                    onChange={(event) => editTrim({ ...trim, length: event.currentTarget.valueAsNumber })}
+                  />
+                </label>
+                <div className="flex flex-wrap gap-x-4">
+                  <button className="min-h-11 font-bold underline underline-offset-4" onClick={previewTrim} type="button">Play selection</button>
+                  {!needsTrim && <button className="min-h-11 underline underline-offset-4" onClick={() => editTrim(null)} type="button">Use full video</button>}
+                </div>
+                <p className="text-muted">Only this selection will be sent. Your original won’t change.</p>
+              </fieldset>
+            ) : durationTicks > MIN_TRIM_TICKS && (
+              <button className="mt-2 min-h-11 text-sm font-bold underline underline-offset-4" disabled={locked} onClick={() => editTrim({ start: 0, length: durationTicks })} type="button">Trim video</button>
+            ))}
+            {preview.kind === "video" && !trim && preview.file.size > MAX_MEDIA_BYTES && (
               <p className="mt-2 text-sm text-muted">We’ll make a smaller copy before sending. Your original won’t be changed.</p>
             )}
           </>
@@ -275,8 +362,8 @@ export function ShotComposer({ table }: { table: number }) {
             <div aria-live="polite" className="text-sm text-muted">
               {stage === "preparing" ? "Preparing your shot…" : stage === "compressing" ? (
                 <>
-                  <p>Compressing video… {progress}%</p>
-                  <progress aria-label="Video compression progress" className="mt-1 w-full accent-navy" max={100} value={progress} />
+                  <p>{trim ? "Trimming" : "Compressing"} video… {progress}%</p>
+                  <progress aria-label="Video preparation progress" className="mt-1 w-full accent-navy" max={100} value={progress} />
                 </>
               ) : stage === "confirming" ? "Finishing up…" : (
                 <>
